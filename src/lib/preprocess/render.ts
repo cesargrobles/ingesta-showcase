@@ -12,7 +12,6 @@
  *
  * Runs in Node only (scripts and the worker), never in the browser.
  */
-import { createRequire } from "node:module";
 import path from "node:path";
 import { createCanvas } from "@napi-rs/canvas";
 import sharp from "sharp";
@@ -66,9 +65,16 @@ export async function renderDocument(bytes: Uint8Array, options: RenderOptions):
   }
 }
 
+/**
+ * Folder of pdf.js assets (WebAssembly decoders, fonts, character maps) on disk.
+ * Resolved from the working directory at run time, through a require that
+ * bundlers do not rewrite: inside a bundled server a static resolve returns a
+ * module id, not a path.
+ */
 function pdfjsAssetDir(sub: string): string {
-  const require = createRequire(import.meta.url);
-  const root = path.dirname(require.resolve("pdfjs-dist/package.json"));
+  const { createRequire } = process.getBuiltinModule("node:module");
+  const runtimeRequire = createRequire(path.join(process.cwd(), "package.json"));
+  const root = path.dirname(runtimeRequire.resolve("pdfjs-dist/package.json"));
   // pdf.js reads these with fs in Node and appends file names, so keep the trailing slash.
   return `${path.join(root, sub)}${path.sep}`;
 }

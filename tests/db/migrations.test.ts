@@ -308,4 +308,72 @@ describe("job queue", () => {
       expect(claimed.rows).toHaveLength(0);
     });
   });
+
+  it("retries a failed job after a delay, then kills it when attempts run out", async () => {
+    await db.query("insert into public.jobs (type, document_id, max_attempts) values ('extract', $1, 2)", [documentId]);
+    await as("service_role", null, async () => {
+      const claim = async (worker: string) =>
+        (await db.query<{ id: string }>(`select * from public.claim_jobs('${worker}', 1, 600, array['extract'])`)).rows[0];
+      const job = await claim("worker-1");
+
+      // Another worker cannot touch a job it does not hold.
+      expect((await db.query("select * from public.fail_job($1, 'intruder', 'x', true, 0)", [job.id])).rows).toHaveLength(0);
+      expect((await db.query<{ ok: boolean }>("select public.complete_job($1, 'intruder') as ok", [job.id])).rows[0].ok).toBe(false);
+      expect(
+        (await db.query<{ ok: boolean }>("select public.extend_job_lease($1, 'worker-1', 900) as ok", [job.id])).rows[0].ok,
+      ).toBe(true);
+
+      // First failure with a retry: back to pending, not claimable until the delay passes.
+      const retried = await db.query<{ status: string; last_error: string; locked_by: string | null }>(
+        "select * from public.fail_job($1, 'worker-1', 'rate_limited', true, 3600)",
+        [job.id],
+      );
+      expect(retried.rows[0]).toMatchObject({ status: "pending", last_error: "rate_limited", locked_by: null });
+      expect(await claim("worker-1")).toBeUndefined();
+      await db.query("update public.jobs set run_after = now() - interval '1 second' where id = $1", [job.id]);
+      expect((await claim("worker-2")).id).toBe(job.id);
+
+      // Second failure: no attempts left, so it is dead even though a retry was asked for.
+      const dead = await db.query<{ status: string; finished_at: string | null }>(
+        "select * from public.fail_job($1, 'worker-2', 'rate_limited', true, 0)",
+        [job.id],
+      );
+      expect(dead.rows[0].status).toBe("dead");
+      expect(dead.rows[0].finished_at).not.toBeNull();
+    });
+  });
+
+  it("completes a job only for the worker that holds it, and never retries when told not to", async () => {
+    await db.query("insert into public.jobs (type, document_id) values ('preprocess', $1), ('extract', $1)", [documentId]);
+    await as("service_role", null, async () => {
+      const claimed = await db.query<{ id: string; type: string }>(
+        "select * from public.claim_jobs('worker-1', 5, 600, array['preprocess', 'extract'])",
+      );
+      const preprocess = claimed.rows.find((job) => job.type === "preprocess")!;
+      const extract = claimed.rows.find((job) => job.type === "extract")!;
+
+      expect((await db.query<{ ok: boolean }>("select public.complete_job($1, 'worker-1') as ok", [preprocess.id])).rows[0].ok).toBe(true);
+      // Done is done: a second completion or a late heartbeat does nothing.
+      expect((await db.query<{ ok: boolean }>("select public.complete_job($1, 'worker-1') as ok", [preprocess.id])).rows[0].ok).toBe(false);
+      expect((await db.query<{ ok: boolean }>("select public.extend_job_lease($1, 'worker-1') as ok", [preprocess.id])).rows[0].ok).toBe(false);
+
+      const failed = await db.query<{ status: string }>("select * from public.fail_job($1, 'worker-1', 'unsupported', false)", [extract.id]);
+      expect(failed.rows[0].status).toBe("dead");
+    });
+
+    await as("authenticated", adminId, async () => {
+      await expect(db.query("select public.complete_job(gen_random_uuid(), 'w')")).rejects.toThrow(/permission denied/);
+      await expect(db.query("select * from public.fail_job(gen_random_uuid(), 'w', 'x', true)")).rejects.toThrow(/permission denied/);
+      await expect(db.query("select public.extend_job_lease(gen_random_uuid(), 'w')")).rejects.toThrow(/permission denied/);
+    });
+  });
+
+  it("allows only one child document per page range of a parent", async () => {
+    const child = `insert into public.documents
+      (parent_document_id, source_page_start, source_page_end, original_filename, storage_path, mime_type, size_bytes, file_hash)
+      values ($1, $2, $3, 'albaran.pdf', 'originals/a.pdf', 'application/pdf', 1000, 'hash-a')`;
+    await db.query(child, [documentId, 1, 2]);
+    await db.query(child, [documentId, 3, 3]);
+    await expect(db.query(child, [documentId, 1, 1])).rejects.toThrow(/documents_child_range_idx/);
+  });
 });

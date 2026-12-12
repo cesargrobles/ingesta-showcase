@@ -42,6 +42,16 @@ export const serverEnvSchema = z
      */
     ALLOWED_DATA_RESIDENCY: optional(residencyList),
 
+    /**
+     * Bearer secret for the worker endpoint (/api/worker). Unset means the
+     * endpoint is off, which is right when `pnpm worker` does the work.
+     * CRON_SECRET is the name some schedulers send automatically.
+     */
+    WORKER_SECRET: optional(z.string().min(24)),
+    CRON_SECRET: optional(z.string().min(24)),
+    /** Jobs the worker endpoint runs in parallel. */
+    WORKER_CONCURRENCY: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).max(10).default(2)),
+
     // Optional built-in extractor profile ("env-default"), so the app works
     // before anyone opens Ajustes. LLM_PROVIDER and LLM_MODEL go together.
     LLM_PROVIDER: optional(z.enum(LLM_PROVIDERS)),

@@ -41,7 +41,39 @@ Sign-up is disabled on purpose: users are created with `pnpm user:create`.
 | `pnpm db:start` / `db:stop` / `db:reset` | Local Supabase stack; `db:reset` re-applies all migrations |
 | `pnpm db:types` | Regenerates `src/lib/supabase/database.types.ts` from the local database |
 | `pnpm user:create` | Creates a user (invite-only access) |
-| `pnpm extract <files or folders>` | Extracts albaranes from local files with an extractor profile (see below) |
+| `pnpm ingest <files or folders>` | Uploads files as a batch: stores them, registers the documents and queues them |
+| `pnpm worker` | Runs the pipeline worker (`--once` to process the queue and exit) |
+| `pnpm extract <files or folders>` | Runs stage 0 and extraction on local files without touching the database (see below) |
+
+## The pipeline
+
+Extraction never runs inside a user request. Uploading a file creates a
+document in status `uploaded` and a job; a worker does the rest:
+
+```
+uploaded → preprocessing → queued → extracting → extracted → in_review → validated → exported
+                │  └→ split (one child document per albarán in the file)
+                └→ illegible ("Ilegible – reescanear", not extracted)        any step → failed
+```
+
+```bash
+pnpm ingest path/to/folder --label "Julio"   # what the upload page does
+pnpm worker --once                           # process the queue and exit
+```
+
+- **Status machine**: `src/lib/domain/status.ts` is the only place that says which
+  changes are allowed, and `transitionDocument` the only code that writes a status
+  (compare-and-set, with an audit entry).
+- **Jobs** live in the `jobs` table behind the `JobQueue` interface. A failed job is
+  retried with exponential backoff; a job whose worker dies is picked up again when
+  its lease expires. When attempts run out the document goes to `failed` with an
+  error code (never a raw message). One document failing never stops the others.
+- **Stages** (`src/lib/pipeline/stages`) are safe to run twice, because delivery is
+  at-least-once.
+- **Where the worker runs**: `pnpm worker` anywhere that can reach the database
+  (inside your network when local models are used), or the `/api/worker` endpoint
+  called by a scheduler with `Authorization: Bearer $WORKER_SECRET`. Both run the
+  same loop.
 
 ## Try extraction on files
 
@@ -91,7 +123,9 @@ src/lib/config/       env (Zod), settings schema, extractor profiles and residen
 src/lib/domain/       document vocabulary (statuses, types, subtypes)
 src/lib/supabase/     browser, server and service-role clients, session proxy
 src/lib/auth/         session reading and sign-in / sign-out actions
-src/lib/pipeline/     phases (stages are added in later steps)
+src/lib/pipeline/     phases, stages (preprocess, extract), worker loop, store interface and its Supabase implementation
+src/lib/jobs/         job queue interface and its Postgres implementation
+src/lib/documents/    registering uploaded files as a batch
 src/lib/extraction/   Extractor contract, albarán schema, shared rules, LLM extractor and provider adapters, prompts
 src/lib/preprocess/   file type detection, PDF/image rendering, fitting images to provider limits
 supabase/migrations/  schema, RLS, storage buckets

@@ -19,6 +19,7 @@ import type { UserPhaseId } from "@/lib/pipeline/phases";
 import type { IssueCode, IssueSeverity } from "@/lib/extraction/issues";
 import type { NormalizedUnit, ReadabilityStatus } from "@/lib/extraction/schema/albaran";
 import type { ExtractionErrorCode } from "@/lib/extraction/types";
+import type { DocumentErrorCode } from "@/lib/pipeline/errors";
 import type { IllegibleCode } from "@/lib/preprocess/preprocess";
 
 const status: Record<DocumentStatus, string> = {
@@ -160,6 +161,33 @@ const illegibleReason: Record<IllegibleCode, string> = {
   low_legibility: "El contenido no se puede leer con fiabilidad.",
 };
 
+/** Why a document ended in "Error". Shown instead of any technical message. */
+const documentError: Record<DocumentErrorCode, string> = {
+  file_missing: "No se encuentra el archivo original. Vuelve a subirlo.",
+  file_changed: "El archivo almacenado no coincide con el que se subió. Vuelve a subirlo.",
+  render_unknown_type: "No se reconoce el tipo de archivo.",
+  render_unsupported_type: "Este tipo de archivo no se admite.",
+  render_too_many_pages: "El archivo tiene demasiadas páginas.",
+  render_unreadable: "El archivo está dañado o no se puede abrir.",
+  no_pages: "El documento no tiene páginas que procesar.",
+  no_extractor: "No hay ningún extractor configurado.",
+  extractor_not_found: "El extractor elegido ya no existe.",
+  extractor_disabled: "El extractor elegido está desactivado.",
+  extractor_residency_not_allowed: "La política de residencia de datos no permite usar este extractor.",
+  extractor_missing_api_key: "Falta la clave del extractor en el servidor.",
+  unsupported_doc_type: "Este tipo de documento todavía no se puede extraer.",
+  model_configuration: "El extractor no está bien configurado (revisa la clave en el servidor).",
+  model_unsupported_input: "El documento no se puede procesar con este extractor.",
+  model_rate_limited: "El proveedor del modelo ha limitado las peticiones. Inténtalo más tarde.",
+  model_timeout: "El modelo ha tardado demasiado en responder.",
+  model_provider_error: "El proveedor del modelo ha devuelto un error.",
+  model_refusal: "El modelo ha rechazado procesar el documento.",
+  model_truncated: "La respuesta del modelo se ha cortado antes de terminar.",
+  model_invalid_output: "La respuesta del modelo no tenía el formato esperado.",
+  worker_lost: "El proceso se interrumpió varias veces sin terminar.",
+  unexpected: "Ha ocurrido un error inesperado al procesar el documento.",
+};
+
 const extractionError: Record<ExtractionErrorCode, string> = {
   configuration: "El extractor no está bien configurado.",
   unsupported_input: "El documento no se puede procesar con este extractor.",
@@ -185,6 +213,8 @@ export const es = {
     no: "No",
     none: "Ninguno",
     notSet: "Sin definir",
+    /** "página 2" or "páginas 2, 3". */
+    pages: (numbers: readonly number[]) => `${numbers.length === 1 ? "página" : "páginas"} ${numbers.join(", ")}`,
   },
   nav: {
     label: "Navegación principal",
@@ -304,6 +334,7 @@ export const es = {
   issueSeverity,
   validationIssue,
   illegibleReason,
+  documentError,
   extractionError,
 } as const;
 

@@ -144,6 +144,7 @@ export type Database = {
       }
       document_pages: {
         Row: {
+          blank: boolean
           created_at: string
           document_id: string
           dpi: number
@@ -155,10 +156,12 @@ export type Database = {
           legible: boolean | null
           page_number: number
           rotation_applied: number
+          rotation_uncertain: boolean
           width_px: number
           words: Json | null
         }
         Insert: {
+          blank?: boolean
           created_at?: string
           document_id: string
           dpi: number
@@ -170,10 +173,12 @@ export type Database = {
           legible?: boolean | null
           page_number: number
           rotation_applied?: number
+          rotation_uncertain?: boolean
           width_px: number
           words?: Json | null
         }
         Update: {
+          blank?: boolean
           created_at?: string
           document_id?: string
           dpi?: number
@@ -185,6 +190,7 @@ export type Database = {
           legible?: boolean | null
           page_number?: number
           rotation_applied?: number
+          rotation_uncertain?: boolean
           width_px?: number
           words?: Json | null
         }
@@ -225,6 +231,7 @@ export type Database = {
           overall_confidence: number | null
           page_count: number | null
           parent_document_id: string | null
+          preprocess_meta: Json | null
           requested_doc_type: string | null
           rescan_of_document_id: string | null
           scan_quality: string
@@ -268,6 +275,7 @@ export type Database = {
           overall_confidence?: number | null
           page_count?: number | null
           parent_document_id?: string | null
+          preprocess_meta?: Json | null
           requested_doc_type?: string | null
           rescan_of_document_id?: string | null
           scan_quality?: string
@@ -311,6 +319,7 @@ export type Database = {
           overall_confidence?: number | null
           page_count?: number | null
           parent_document_id?: string | null
+          preprocess_meta?: Json | null
           requested_doc_type?: string | null
           rescan_of_document_id?: string | null
           scan_quality?: string
@@ -453,6 +462,7 @@ export type Database = {
           kind: string
           latency_ms: number | null
           model: string | null
+          overall_confidence: number | null
           pages_processed: number | null
           prompt_version: string | null
           provider: string | null
@@ -483,6 +493,7 @@ export type Database = {
           kind?: string
           latency_ms?: number | null
           model?: string | null
+          overall_confidence?: number | null
           pages_processed?: number | null
           prompt_version?: string | null
           provider?: string | null
@@ -513,6 +524,7 @@ export type Database = {
           kind?: string
           latency_ms?: number | null
           model?: string | null
+          overall_confidence?: number | null
           pages_processed?: number | null
           prompt_version?: string | null
           provider?: string | null
@@ -729,6 +741,51 @@ export type Database = {
           p_lease_seconds?: number
           p_limit?: number
           p_types?: string[]
+          p_worker_id: string
+        }
+        Returns: {
+          attempts: number
+          created_at: string
+          document_id: string | null
+          finished_at: string | null
+          id: string
+          last_error: string | null
+          lease_expires_at: string | null
+          locked_at: string | null
+          locked_by: string | null
+          max_attempts: number
+          payload: Json
+          priority: number
+          run_after: string
+          status: string
+          type: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "jobs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      complete_job: {
+        Args: { p_job_id: string; p_worker_id: string }
+        Returns: boolean
+      }
+      extend_job_lease: {
+        Args: {
+          p_job_id: string
+          p_lease_seconds?: number
+          p_worker_id: string
+        }
+        Returns: boolean
+      }
+      fail_job: {
+        Args: {
+          p_delay_seconds?: number
+          p_error: string
+          p_job_id: string
+          p_retry: boolean
           p_worker_id: string
         }
         Returns: {
