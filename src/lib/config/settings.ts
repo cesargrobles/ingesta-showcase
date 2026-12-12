@@ -14,6 +14,9 @@ import { DATA_RESIDENCIES } from "@/lib/domain/document";
 export const LLM_PROVIDERS = ["anthropic", "openai_compatible", "gemini"] as const;
 export type LlmProviderId = (typeof LLM_PROVIDERS)[number];
 
+export const REASONING_EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
+export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
+
 export const EXTRACTOR_KINDS = ["llm", "two_stage", "llamaparse"] as const;
 export type ExtractorKind = (typeof EXTRACTOR_KINDS)[number];
 
@@ -47,11 +50,18 @@ export const llmEndpointSchema = z.object({
   baseUrl: z.url().optional(),
   /** Omit for local endpoints that need no key. */
   apiKeyEnv: apiKeyEnv.optional(),
-  temperature: z.number().min(0).max(2).default(0),
+  /**
+   * Sent only when set, and only to providers that accept it. Some current
+   * APIs reject sampling parameters outright, so there is no default.
+   */
+  temperature: z.number().min(0).max(2).optional(),
   maxOutputTokens: z.number().int().positive().optional(),
   timeoutMs: z.number().int().positive().default(120_000),
-  /** Passed to providers that expose a reasoning or thinking level. */
-  reasoningEffort: z.enum(["minimal", "low", "medium", "high"]).optional(),
+  /** Passed to providers that expose a reasoning or effort level; each adapter maps it. */
+  reasoningEffort: z.enum(REASONING_EFFORTS).optional(),
+  /** Override the adapter's default image limits for models that accept less (or more). */
+  maxImageLongEdgePx: z.number().int().min(256).max(10_000).optional(),
+  maxImagePixels: z.number().int().min(65_536).max(50_000_000).optional(),
 });
 export type LlmEndpoint = z.infer<typeof llmEndpointSchema>;
 

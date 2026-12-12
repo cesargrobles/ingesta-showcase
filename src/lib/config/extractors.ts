@@ -35,6 +35,10 @@ type LlmEnv = Pick<
   | "LLM_TEMPERATURE"
   | "LLM_MAX_OUTPUT_TOKENS"
   | "LLM_TIMEOUT_MS"
+  | "LLM_REASONING_EFFORT"
+  | "LLM_PRICE_INPUT_PER_MTOK"
+  | "LLM_PRICE_OUTPUT_PER_MTOK"
+  | "LLM_PRICE_CURRENCY"
 >;
 type PolicyEnv = Pick<ServerEnv, "ALLOWED_DATA_RESIDENCY">;
 
@@ -53,11 +57,16 @@ export function envExtractorProfile(env: LlmEnv): ExtractorProfile | null {
       model: env.LLM_MODEL,
       baseUrl: env.LLM_BASE_URL,
       apiKeyEnv: env.LLM_API_KEY_ENV,
-      temperature: env.LLM_TEMPERATURE ?? 0,
+      temperature: env.LLM_TEMPERATURE,
       maxOutputTokens: env.LLM_MAX_OUTPUT_TOKENS,
       timeoutMs: env.LLM_TIMEOUT_MS ?? 120_000,
+      reasoningEffort: env.LLM_REASONING_EFFORT,
     },
-    pricing: { currency: "USD" },
+    pricing: {
+      currency: env.LLM_PRICE_CURRENCY ?? "USD",
+      inputPerMillionTokens: env.LLM_PRICE_INPUT_PER_MTOK,
+      outputPerMillionTokens: env.LLM_PRICE_OUTPUT_PER_MTOK,
+    },
   };
 }
 

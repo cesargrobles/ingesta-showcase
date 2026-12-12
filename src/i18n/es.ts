@@ -16,6 +16,9 @@ import type {
 import type { ExtractorPolicyCode } from "@/lib/config/extractors";
 import type { ExtractorKind } from "@/lib/config/settings";
 import type { UserPhaseId } from "@/lib/pipeline/phases";
+import type { IssueCode, IssueSeverity } from "@/lib/extraction/issues";
+import type { NormalizedUnit, ReadabilityStatus } from "@/lib/extraction/schema/albaran";
+import type { ExtractionErrorCode } from "@/lib/extraction/types";
 
 const status: Record<DocumentStatus, string> = {
   uploaded: "Subido",
@@ -90,6 +93,75 @@ const scanQuality: Record<ScanQuality, string> = {
 const goldSplit: Record<GoldSplit, string> = {
   dev: "Desarrollo",
   test: "Test",
+};
+
+const unit: Record<NormalizedUnit, string> = {
+  unit: "Unidad",
+  meter: "Metro",
+  square_meter: "Metro cuadrado",
+  cubic_meter: "Metro cúbico",
+  kilogram: "Kilogramo",
+  tonne: "Tonelada",
+  liter: "Litro",
+  hour: "Hora",
+  day: "Jornada",
+  trip: "Viaje",
+  haul: "Porte",
+  roll: "Rollo",
+  box: "Caja",
+  bag: "Saco",
+  pallet: "Palé",
+  set: "Juego",
+  other: "Otra",
+};
+
+const readability: Record<ReadabilityStatus, string> = {
+  legible: "Legible",
+  partially_legible: "Parcialmente legible",
+  illegible: "Ilegible",
+};
+
+const issueSeverity: Record<IssueSeverity, string> = {
+  error: "Error",
+  warning: "Aviso",
+  info: "Información",
+};
+
+/** Messages for validation issues. {placeholders} are filled from the issue's params. */
+const validationIssue: Record<IssueCode, string> = {
+  illegible: "El documento no se puede leer. Hay que reescanearlo.",
+  partially_legible: "Hay partes del documento que no se pueden leer.",
+  multiple_documents: "El archivo parece contener {count} documentos distintos.",
+  supplier_is_own_company: "Se ha descartado un dato de Acme que aparecía como proveedor.",
+  supplier_missing: "No se ha encontrado el proveedor.",
+  tax_id_invalid: "El NIF no es válido (el dígito de control no coincide). Revísalo.",
+  subtype_missing: "No se ha podido determinar el subtipo del albarán.",
+  subtype_c_hired_by_own_company:
+    "Marcado como transporte del proveedor (C), pero el transporte lo contrata Acme: probablemente es un servicio (S).",
+  transport_missing: "Falta la información del transporte.",
+  order_number_moved_to_requester: "En el campo de pedido figuraba un nombre; se ha guardado como solicitante.",
+  order_number_pattern_mismatch: "El número de pedido no sigue el formato esperado ({pattern}).",
+  obra_pattern_mismatch: "El código de obra no sigue el formato esperado ({pattern}).",
+  date_in_future: "La fecha es posterior a hoy.",
+  date_too_old: "La fecha tiene más de {years} años.",
+  no_lines: "No se han encontrado líneas.",
+  line_missing_quantity: "Falta la cantidad de la línea.",
+  line_missing_unit: "{count} líneas sin unidad (líneas {lines}).",
+  line_amount_mismatch: "El importe de la línea no cuadra con cantidad × precio − descuento (esperado {expected}).",
+  net_amount_mismatch: "La suma de las líneas no coincide con el neto (suma {expected}).",
+  missing_evidence: "El valor no tiene texto de origen que lo respalde.",
+  value_not_in_evidence: "El valor no coincide con el texto de origen.",
+};
+
+const extractionError: Record<ExtractionErrorCode, string> = {
+  configuration: "El extractor no está bien configurado.",
+  unsupported_input: "El documento no se puede procesar con este extractor.",
+  rate_limited: "El proveedor del modelo ha limitado las peticiones. Se reintentará.",
+  timeout: "El modelo ha tardado demasiado en responder. Se reintentará.",
+  provider_error: "El proveedor del modelo ha devuelto un error.",
+  refusal: "El modelo ha rechazado procesar el documento.",
+  truncated: "La respuesta del modelo se ha cortado antes de terminar.",
+  invalid_output: "La respuesta del modelo no tenía el formato esperado.",
 };
 
 export const es = {
@@ -220,6 +292,11 @@ export const es = {
   extractorBlocker,
   scanQuality,
   goldSplit,
+  unit,
+  readability,
+  issueSeverity,
+  validationIssue,
+  extractionError,
 } as const;
 
 export type Dictionary = typeof es;

@@ -97,7 +97,7 @@ describe("app settings", () => {
   it("ships patterns that match the known Acme formats", () => {
     const order = new RegExp(DEFAULT_SETTINGS.patterns.orderNumber);
     expect(order.test("P26/000120")).toBe(true);
-    expect(order.test("HUGO MENENDEZ")).toBe(false);
+    expect(order.test("ANA EJEMPLO")).toBe(false);
     expect(new RegExp(DEFAULT_SETTINGS.patterns.obra).test("23/001-01")).toBe(true);
   });
 

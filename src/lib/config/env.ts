@@ -7,7 +7,7 @@
  */
 import { z } from "zod";
 import { DATA_RESIDENCIES } from "@/lib/domain/document";
-import { API_KEY_ENV_PATTERN, LLM_PROVIDERS } from "@/lib/config/settings";
+import { API_KEY_ENV_PATTERN, LLM_PROVIDERS, REASONING_EFFORTS } from "@/lib/config/settings";
 
 /** `FOO=` in an env file means "not set", not "empty string". */
 const blankToUndefined = (value: unknown) =>
@@ -51,9 +51,15 @@ export const serverEnvSchema = z
     LLM_API_KEY_ENV: optional(z.string().regex(API_KEY_ENV_PATTERN)),
     /** Where that endpoint processes data. Treated as non_eu when unset. */
     LLM_DATA_RESIDENCY: optional(z.enum(DATA_RESIDENCIES)),
+    /** Only sent to providers that accept it. Leave empty for Claude. */
     LLM_TEMPERATURE: optional(z.coerce.number().min(0).max(2)),
     LLM_MAX_OUTPUT_TOKENS: optional(z.coerce.number().int().positive()),
     LLM_TIMEOUT_MS: optional(z.coerce.number().int().positive()),
+    LLM_REASONING_EFFORT: optional(z.enum(REASONING_EFFORTS)),
+    /** Prices per million tokens, as decimals with a dot. Used for cost estimates only. */
+    LLM_PRICE_INPUT_PER_MTOK: optional(z.string().regex(/^\d+(\.\d+)?$/)),
+    LLM_PRICE_OUTPUT_PER_MTOK: optional(z.string().regex(/^\d+(\.\d+)?$/)),
+    LLM_PRICE_CURRENCY: optional(z.enum(["USD", "EUR"])),
   })
   .superRefine((env, ctx) => {
     if (Boolean(env.LLM_PROVIDER) !== Boolean(env.LLM_MODEL)) {

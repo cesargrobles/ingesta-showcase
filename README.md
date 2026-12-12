@@ -41,6 +41,31 @@ Sign-up is disabled on purpose: users are created with `pnpm user:create`.
 | `pnpm db:start` / `db:stop` / `db:reset` | Local Supabase stack; `db:reset` re-applies all migrations |
 | `pnpm db:types` | Regenerates `src/lib/supabase/database.types.ts` from the local database |
 | `pnpm user:create` | Creates a user (invite-only access) |
+| `pnpm extract <files or folders>` | Extracts albaranes from local files with an extractor profile (see below) |
+
+## Try extraction on files
+
+Needs the database running (settings and Acme's tax ids come from it) and an
+extractor in `.env.local`, for example:
+
+```bash
+LLM_PROVIDER=anthropic
+LLM_MODEL=<model id as the provider names it>
+LLM_API_KEY_ENV=ANTHROPIC_API_KEY
+ANTHROPIC_API_KEY=<key>
+LLM_DATA_RESIDENCY=non_eu
+LLM_PRICE_INPUT_PER_MTOK=4      # optional, for cost estimates
+LLM_PRICE_OUTPUT_PER_MTOK=20
+```
+
+```bash
+pnpm extract path/to/albaran.pdf path/to/folder --concurrency 2
+```
+
+Each page is rendered at `preprocess.renderDpi` (250 dpi by default) and sent to
+the model. One JSON per document is written to `.extractions/` (git-ignored: it
+contains personal data). The terminal shows only counts, confidence, tokens and
+cost. `LOG_LEVEL=info` adds structured logs (no document content).
 
 ## Layout
 
@@ -53,6 +78,8 @@ src/lib/domain/       document vocabulary (statuses, types, subtypes)
 src/lib/supabase/     browser, server and service-role clients, session proxy
 src/lib/auth/         session reading and sign-in / sign-out actions
 src/lib/pipeline/     phases (stages are added in later steps)
+src/lib/extraction/   Extractor contract, albarán schema, shared rules, LLM extractor and provider adapters, prompts
+src/lib/preprocess/   file type detection, PDF/image rendering, fitting images to provider limits
 supabase/migrations/  schema, RLS, storage buckets
 scripts/              CLI tools
 tests/                Vitest
