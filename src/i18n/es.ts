@@ -19,6 +19,7 @@ import type { UserPhaseId } from "@/lib/pipeline/phases";
 import type { IssueCode, IssueSeverity } from "@/lib/extraction/issues";
 import type { NormalizedUnit, ReadabilityStatus } from "@/lib/extraction/schema/albaran";
 import type { ExtractionErrorCode } from "@/lib/extraction/types";
+import type { IllegibleCode } from "@/lib/preprocess/preprocess";
 
 const status: Record<DocumentStatus, string> = {
   uploaded: "Subido",
@@ -151,6 +152,12 @@ const validationIssue: Record<IssueCode, string> = {
   net_amount_mismatch: "La suma de las líneas no coincide con el neto (suma {expected}).",
   missing_evidence: "El valor no tiene texto de origen que lo respalde.",
   value_not_in_evidence: "El valor no coincide con el texto de origen.",
+};
+
+/** Why a document was sent to "Ilegible – reescanear" before extraction. */
+const illegibleReason: Record<IllegibleCode, string> = {
+  blank: "Las páginas están en blanco o el contenido se ha perdido en el escaneo.",
+  low_legibility: "El contenido no se puede leer con fiabilidad.",
 };
 
 const extractionError: Record<ExtractionErrorCode, string> = {
@@ -296,6 +303,7 @@ export const es = {
   readability,
   issueSeverity,
   validationIssue,
+  illegibleReason,
   extractionError,
 } as const;
 

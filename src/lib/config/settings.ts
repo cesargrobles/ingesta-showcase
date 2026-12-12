@@ -139,6 +139,12 @@ export const appSettingsSchema = z
         legibilityThreshold: z.number().min(0).max(1).default(0.5),
         /** Split a PDF that contains several albaranes into separate documents. */
         splitMultipleDocuments: z.boolean().default(true),
+        /** Turn pages scanned sideways or upside down before extraction. */
+        fixRotation: z.boolean().default(true),
+        /** Extractor profile (kind "llm") that inspects pages; null uses the default extractor. */
+        analyzer: z.string().nullable().default(null),
+        /** Pages are downscaled to this long edge for inspection, which needs less detail than extraction. */
+        analysisLongEdgePx: z.number().int().min(600).max(2576).default(1600),
       })
       .prefault({}),
     confidence: z

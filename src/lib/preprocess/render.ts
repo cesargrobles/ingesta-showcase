@@ -7,6 +7,8 @@
  * native canvas; its WebAssembly decoders handle the JBIG2 and JPEG 2000
  * images that scanner "compact PDF" modes produce. Images are decoded with
  * sharp, honouring EXIF orientation; multi-page TIFFs give one page each.
+ * HEIC photos (phones) go through a WebAssembly decoder first, because the
+ * image library ships without the HEVC codec.
  *
  * Runs in Node only (scripts and the worker), never in the browser.
  */
@@ -60,8 +62,7 @@ export async function renderDocument(bytes: Uint8Array, options: RenderOptions):
     case "tiff":
       return { fileType, pages: await decodeImage(bytes, maxPages) };
     case "heic":
-      // HEIC decoding needs a codec the bundled image library does not ship; handled in preprocessing (step 3).
-      throw new RenderError("unsupported_type", "HEIC images are not supported yet");
+      return { fileType, pages: await decodeHeic(bytes, maxPages) };
   }
 }
 
@@ -161,4 +162,27 @@ async function decodeImage(bytes: Uint8Array, maxPages: number): Promise<PageIma
     if (error instanceof RenderError) throw error;
     throw new RenderError("unreadable", "The image could not be decoded", { cause: error });
   }
+}
+
+/** Phone photos. Each image in the container becomes a page. */
+async function decodeHeic(bytes: Uint8Array, maxPages: number): Promise<PageImage[]> {
+  let frames: Uint8Array[];
+  try {
+    const { default: convert } = await import("heic-convert");
+    const images = await convert.all({ buffer: bytes, format: "JPEG", quality: 0.95 });
+    if (images.length > maxPages) {
+      throw new RenderError("too_many_pages", `The image has ${images.length} pages; the limit is ${maxPages}`);
+    }
+    frames = [];
+    for (const image of images) frames.push(await image.convert());
+  } catch (error) {
+    if (error instanceof RenderError) throw error;
+    throw new RenderError("unreadable", "The HEIC image could not be decoded", { cause: error });
+  }
+  const pages: PageImage[] = [];
+  for (const [index, frame] of frames.entries()) {
+    const [page] = await decodeImage(frame, 1);
+    pages.push({ ...page, pageNumber: index + 1 });
+  }
+  return pages;
 }

@@ -62,10 +62,24 @@ LLM_PRICE_OUTPUT_PER_MTOK=20
 pnpm extract path/to/albaran.pdf path/to/folder --concurrency 2
 ```
 
-Each page is rendered at `preprocess.renderDpi` (250 dpi by default) and sent to
-the model. One JSON per document is written to `.extractions/` (git-ignored: it
-contains personal data). The terminal shows only counts, confidence, tokens and
-cost. `LOG_LEVEL=info` adds structured logs (no document content).
+For each file the script runs stage 0 (Preproceso) and then extraction:
+
+1. hashes the file and skips exact duplicates;
+2. renders every page at `preprocess.renderDpi` (250 dpi by default);
+3. asks the page analyzer for orientation, legibility, document boundaries and
+   type, turns sideways and upside-down pages upright, and splits merged PDFs
+   into their documents;
+4. sends documents with an unreadable page to "illegible" instead of extracting
+   them (threshold: `preprocess.legibilityThreshold`);
+5. extracts each remaining albarán.
+
+Flags: `--only-preprocess` stops after stage 0, `--no-analysis` skips the page
+analyzer (no rotation fix, split or gate), `--force` also extracts documents not
+classified as albaranes.
+
+One JSON per input file is written to `.extractions/` (git-ignored: it contains
+personal data). The terminal shows only counts, confidence, tokens and cost.
+`LOG_LEVEL=info` adds structured logs (no document content).
 
 ## Layout
 
