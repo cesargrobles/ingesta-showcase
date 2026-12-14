@@ -59,7 +59,7 @@ export function formatMoney(value: number | string | null | undefined, currency:
   const amount = formatNumber(value, decimals);
   if (!amount) return "";
   const code = (currency ?? "EUR").toUpperCase();
-  return `${amount} ${CURRENCY_SYMBOLS[code] ?? code}`;
+  return `${amount}\u00a0${CURRENCY_SYMBOLS[code] ?? code}`;
 }
 
 const DECIMAL_STRING = /^(-?)(\d+)(?:\.(\d+))?$/;
@@ -121,9 +121,9 @@ export function formatConfidence(value: number | null | undefined): string {
 }
 
 export function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${formatNumber(bytes / 1024, 0)} kB`;
-  return `${formatNumber(bytes / (1024 * 1024), 1)} MB`;
+  if (bytes < 1024) return `${bytes}\u00a0B`;
+  if (bytes < 1024 * 1024) return `${formatNumber(bytes / 1024, 0)}\u00a0kB`;
+  return `${formatNumber(bytes / (1024 * 1024), 1)}\u00a0MB`;
 }
 
 /** Calendar parts of an instant in the office's time zone. */

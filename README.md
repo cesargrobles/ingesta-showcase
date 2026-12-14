@@ -179,6 +179,47 @@ document is read by both at the same time:
 - The document's cost is the sum of both runs. A re-extraction that names an
   extractor runs that one alone.
 
+## Exporting
+
+"Exportar" is in the review screen (one document) and in the batch view (the
+whole batch). The exporter is a module of its own (`src/lib/export`): it takes
+documents and returns bytes, and its formats are listed in `registry.ts`, so an
+ERP's import layout is one more entry there.
+
+| Format | What you get |
+| --- | --- |
+| Excel | A workbook with a "Documentos" sheet and a "Líneas" sheet. Numbers and dates are real cells. |
+| CSV, one file | A row per line, with its document's columns repeated. |
+| CSV, split | A ZIP with `documentos.csv` and `lineas.csv`; each line points back at its document. |
+| JSON | Everything, with the source text, page and confidence of every field. |
+
+- **What is exported** is the reviewer's working copy: the extractor's reading
+  with the corrections applied.
+- **CSV and Excel are in Spanish**: headings, sheet names, statuses and units.
+  CSV uses semicolons, a decimal comma and dd/mm/aaaa, and carries a byte order
+  mark, so it opens correctly in Excel set to Spanish. JSON keeps the stored
+  values (ISO dates, exact decimal strings).
+- **Amounts stay exact.** Excel files are written directly as XML, so "387.71"
+  goes in as those digits.
+- **No formulas.** Text that starts like a formula is neutralised in CSV and is
+  always stored as text in Excel.
+- **Status.** Exporting a validated document moves it to `exported`. A document
+  that is not validated can be exported as it is and keeps its status; a batch
+  export leaves those out unless asked to include them.
+- **Where files go.** Each export is stored in the private `exports` bucket with
+  a row in `exports` (who, what, how many documents) and is downloaded through
+  a signed link that works for one minute.
+
+### Gold set
+
+"Exportar conjunto de referencia" (in Ajustes) downloads a ZIP for the
+evaluation harness: one `gold/<id>.json` per validated document marked for the
+gold set, plus a `manifest.csv`. A gold file holds the confirmed header values,
+lines and transport block (no evidence, no confidence), the split, subtype,
+legibility and scan quality, and an empty `pedido` block
+(`pedido_id`, `no_order`, `line_mapping`) to be filled when albaranes are
+matched to purchase orders.
+
 ## Try extraction on files
 
 Needs the database running (settings and Acme's tax ids come from it) and an
@@ -232,6 +273,7 @@ src/lib/jobs/         job queue interface and its Postgres implementation
 src/lib/documents/    registering uploaded files as a batch, list queries and actions
 src/lib/review/       the reviewer's working copy: edits, validation, version comparison, actions
 src/lib/consensus/    merging two extractions: comparing values, pairing lines, differences to review
+src/lib/export/       exporters (Excel, CSV, JSON, gold set), their registry and the export actions
 src/lib/source/       where values are on the page: word reader (local OCR), text matching
 src/lib/extraction/   Extractor contract, albarán schema, shared rules, LLM extractor and provider adapters, prompts
 src/lib/preprocess/   file type detection, PDF/image rendering, fitting images to provider limits

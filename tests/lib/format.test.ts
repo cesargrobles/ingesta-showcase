@@ -33,13 +33,13 @@ describe("Spanish formatting", () => {
     expect(formatNumber("387.71")).toBe("387,71");
     expect(formatNumber(1234567, 0)).toBe("1.234.567");
     expect(formatNumber(null)).toBe("");
-    expect(formatMoney(387.71, "EUR")).toBe("387,71 €");
-    expect(formatMoney("0.1067", "USD", 4)).toBe("0,1067 $");
-    expect(formatMoney(5, "CHF")).toBe("5,00 CHF");
+    expect(formatMoney(387.71, "EUR")).toBe("387,71\u00a0€");
+    expect(formatMoney("0.1067", "USD", 4)).toBe("0,1067\u00a0$");
+    expect(formatMoney(5, "CHF")).toBe("5,00\u00a0CHF");
     expect(formatConfidence(0.95)).toBe("0,95");
-    expect(formatFileSize(512)).toBe("512 B");
-    expect(formatFileSize(91_534)).toBe("89 kB");
-    expect(formatFileSize(5 * 1024 * 1024)).toBe("5,0 MB");
+    expect(formatFileSize(512)).toBe("512\u00a0B");
+    expect(formatFileSize(91_534)).toBe("89\u00a0kB");
+    expect(formatFileSize(5 * 1024 * 1024)).toBe("5,0\u00a0MB");
   });
 
   it("finds the start of the day, week and month in the office's time zone", () => {

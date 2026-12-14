@@ -7,6 +7,7 @@ import { getServerEnv } from "@/lib/config/env";
 import { envExtractorProfile, extractorBlocker, listExtractorProfiles } from "@/lib/config/extractors";
 import { loadSettings, loadCompanyEntities } from "@/lib/config/settings-store";
 import { createClient } from "@/lib/supabase/server";
+import { ExportGoldButton } from "@/components/export/export-dialog";
 
 export const metadata: Metadata = { title: es.settings.title };
 
@@ -29,7 +30,8 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <PageHeader title={es.settings.title} subtitle={es.settings.subtitle} />
+      {/* In the header, outside the settings form: any user may export the gold set, not only administrators. */}
+      <PageHeader title={es.settings.title} subtitle={es.settings.subtitle} actions={<ExportGoldButton />} />
       <SettingsForm
         settings={settings}
         envProfile={envExtractorProfile(env)}

@@ -8,7 +8,7 @@
 export function normalizeToken(text: string): string {
   return text
     .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toUpperCase()
     .replace(/[^0-9A-Z]/g, "");
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { DocumentsTable } from "@/components/documents/documents-table";
 import { LiveRefresh } from "@/components/documents/live-refresh";
 import type { ConfidenceThresholds } from "@/components/documents/status-lamp";
+import { ExportBatchButton } from "@/components/export/export-dialog";
 import { Button } from "@/components/ui/button";
 import { es } from "@/i18n/es";
 import type { BatchView } from "@/lib/documents/queries";
@@ -43,9 +44,12 @@ export function BatchPanel({ batch, thresholds }: { batch: BatchView; thresholds
         </section>
       )}
 
-      <Button asChild variant="outline">
-        <Link href="/carga">{text.uploadMore}</Link>
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <Link href="/carga">{text.uploadMore}</Link>
+        </Button>
+        {total > 0 && <ExportBatchButton batchId={batch.id} />}
+      </div>
     </div>
   );
 }

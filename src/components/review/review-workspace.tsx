@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeftIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ListIcon } from "lucide-react";
 import { toast } from "sonner";
 import { RetryButton } from "@/components/documents/retry-button";
+import { ExportDialog } from "@/components/export/export-dialog";
 import { Lamp, StatusLamp } from "@/components/documents/status-lamp";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,7 +41,7 @@ const WORKING: readonly DocumentStatus[] = ["uploaded", "preprocessing", "queued
 const REEXTRACTABLE: readonly DocumentStatus[] = ["extracted", "in_review", "validated"];
 const TYPE_CHANGEABLE: readonly DocumentStatus[] = ["extracted", "in_review", "failed", "illegible"];
 
-type DialogName = "reextract" | "type" | "force" | "compare" | null;
+type DialogName = "reextract" | "type" | "force" | "compare" | "export" | null;
 
 const documentHref = (id: string) => `/carga/revision/${id}`;
 
@@ -655,9 +656,8 @@ export function ReviewWorkspace({ view, isAdmin }: { view: ReviewView; isAdmin: 
                 {t.actions.compare}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem disabled>
+              <DropdownMenuItem disabled={extraction === null} onSelect={() => setDialog("export")}>
                 {t.actions.export}
-                <span className="ml-auto text-xs">{es.common.comingSoon}</span>
               </DropdownMenuItem>
               <DropdownMenuItem disabled>
                 {t.actions.continueEnrich}
@@ -695,6 +695,13 @@ export function ReviewWorkspace({ view, isAdmin }: { view: ReviewView; isAdmin: 
       />
       <ChangeTypeDialog open={dialog === "type"} onOpenChange={closeDialog} documentId={document.id} current={document.docType} />
       {isAdmin && <ForceExtractDialog open={dialog === "force"} onOpenChange={closeDialog} documentId={document.id} />}
+      {extraction && (
+        <ExportDialog
+          target={{ kind: "document", documentId: document.id, validated: document.status === "validated" || document.status === "exported" }}
+          open={dialog === "export"}
+          onOpenChange={closeDialog}
+        />
+      )}
     </div>
   );
 }
