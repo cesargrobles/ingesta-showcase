@@ -45,6 +45,24 @@ Sign-up is disabled on purpose: users are created with `pnpm user:create`.
 | `pnpm worker` | Runs the pipeline worker (`--once` to process the queue and exit) |
 | `pnpm extract <files or folders>` | Runs stage 0 and extraction on local files without touching the database (see below) |
 
+## Screens
+
+- **Inicio**: the pipeline as a line with the number of documents at each station
+  (click one to filter), the figures of the day, and the document list with
+  search and filters. It updates live.
+- **Carga de documentos**: drag files in; each is checked in the browser (type
+  from its content, size, duplicates by hash) and sent straight to private
+  storage with a one-time signed URL. Then the batch view shows each document
+  moving through the pipeline and what the batch cost.
+- **Ajustes**: extractors (with a connection test that never shows a key), data
+  residency, preprocess, thresholds, formats and Acme's entities. Read-only
+  unless you are an administrator.
+
+Design notes: colour only ever means state (green, amber and red like signal
+aspects, petrol while the system works), and the typeface is Atkinson
+Hyperlegible because the job is telling 0 from O and 1 from I in NIFs and order
+numbers.
+
 ## The pipeline
 
 Extraction never runs inside a user request. Uploading a file creates a
@@ -70,6 +88,10 @@ pnpm worker --once                           # process the queue and exit
   error code (never a raw message). One document failing never stops the others.
 - **Stages** (`src/lib/pipeline/stages`) are safe to run twice, because delivery is
   at-least-once.
+- **Starting the work**: after an upload the web server starts processing by itself
+  (`WORKER_INLINE`, on by default), so nothing else has to be running. The queue
+  stays the source of truth: `pnpm worker` or the scheduled endpoint finish whatever
+  a request did not.
 - **Where the worker runs**: `pnpm worker` anywhere that can reach the database
   (inside your network when local models are used), or the `/api/worker` endpoint
   called by a scheduler with `Authorization: Bearer $WORKER_SECRET`. Both run the
@@ -116,7 +138,7 @@ personal data). The terminal shows only counts, confidence, tokens and cost.
 ## Layout
 
 ```
-src/app/              routes: (auth)/login, (app)/inicio, carga, ajustes
+src/app/              routes: (auth)/login, (app)/inicio, carga (upload, batch, revision/[id]), ajustes, api/worker
 src/components/       UI (shadcn components in components/ui)
 src/i18n/es.ts        every user-facing string
 src/lib/config/       env (Zod), settings schema, extractor profiles and residency policy

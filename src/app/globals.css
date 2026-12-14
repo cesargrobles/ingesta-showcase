@@ -8,7 +8,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-mono: var(--font-mono);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -39,6 +39,18 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-go: var(--signal-go);
+  --color-go-ink: var(--signal-go-ink);
+  --color-go-soft: var(--signal-go-soft);
+  --color-caution: var(--signal-caution);
+  --color-caution-ink: var(--signal-caution-ink);
+  --color-caution-soft: var(--signal-caution-soft);
+  --color-stop: var(--signal-stop);
+  --color-stop-ink: var(--signal-stop-ink);
+  --color-stop-soft: var(--signal-stop-soft);
+  --color-run: var(--signal-run);
+  --color-run-soft: var(--signal-run-soft);
+  --color-idle: var(--signal-idle);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -49,38 +61,55 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  /* Light table, ink and one working colour (petrol). Colour otherwise means
+     state only: the three signal aspects below. */
+  --background: #f6f8f9;
+  --foreground: #13232c;
+  --card: #ffffff;
+  --card-foreground: #13232c;
+  --popover: #ffffff;
+  --popover-foreground: #13232c;
+  --primary: #0c5a73;
+  --primary-foreground: #ffffff;
+  --secondary: #e6ecef;
+  --secondary-foreground: #13232c;
+  --muted: #edf1f3;
+  --muted-foreground: #56676f;
+  --accent: #e3eef2;
+  --accent-foreground: #13232c;
+  --destructive: #b93524;
+  --border: #d7dee2;
+  --input: #c3cdd3;
+  --ring: #0c5a73;
+  --chart-1: #0c5a73;
+  --chart-2: #17803f;
+  --chart-3: #b77400;
+  --chart-4: #b93524;
+  --chart-5: #7c8b94;
+  --radius: 0.375rem;
+  --sidebar: #eef2f4;
+  --sidebar-foreground: #13232c;
+  --sidebar-primary: #0c5a73;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #dfe8ec;
+  --sidebar-accent-foreground: #13232c;
+  --sidebar-border: #d7dee2;
+  --sidebar-ring: #0c5a73;
+
+  /* Signal aspects: the only colours that carry meaning. "ink" variants are
+     dark enough for small text; "soft" variants are backgrounds. */
+  --signal-go: #17803f;
+  --signal-go-ink: #116231;
+  --signal-go-soft: #e2f2e7;
+  --signal-caution: #c98a04;
+  --signal-caution-ink: #815500;
+  --signal-caution-soft: #faefd6;
+  --signal-stop: #c23b29;
+  --signal-stop-ink: #9c2a1b;
+  --signal-stop-soft: #f8e3df;
+  --signal-run: #0c5a73;
+  --signal-run-soft: #dcebf0;
+  --signal-idle: #8a979f;
 }
 
 .dark {
@@ -126,5 +155,10 @@
   }
   html {
     @apply font-sans;
+    /* Figures line up in columns everywhere: this is a tool for comparing numbers. */
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
   }
 }

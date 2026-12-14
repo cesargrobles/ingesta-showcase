@@ -47,7 +47,7 @@ export function envExtractorProfile(env: LlmEnv): ExtractorProfile | null {
   if (!env.LLM_PROVIDER || !env.LLM_MODEL) return null;
   return {
     id: ENV_PROFILE_ID,
-    label: `${env.LLM_PROVIDER} · ${env.LLM_MODEL}`,
+    label: env.LLM_MODEL,
     kind: "llm",
     enabled: true,
     // Unknown location is treated as the most restricted one.

@@ -368,6 +368,48 @@ describe("job queue", () => {
     });
   });
 
+  it("computes the dashboard figures for a signed-in user and nothing for anyone else", async () => {
+    const extracted = await as("service_role", null, async () => {
+      const doc = await db.query<{ id: string }>(
+        `insert into public.documents
+           (original_filename, storage_path, mime_type, size_bytes, file_hash, status, overall_confidence, preprocess_meta)
+         values ('b.pdf', 'originals/b.pdf', 'application/pdf', 10, 'hash-b', 'extracted', 0.9,
+                 '{"estimatedCost": "0.030000", "costCurrency": "USD"}')
+         returning id`,
+      );
+      await db.query(
+        `insert into public.extractions
+           (document_id, version, extractor_profile, extractor_kind, schema_version, doc_type, data, reviewed_data, estimated_cost, cost_currency)
+         values ($1, 1, 'p', 'llm', 'albaran-v1', 'albaran', '{}', '{}', 0.1, 'USD'),
+                ($1, 2, 'p', 'llm', 'albaran-v1', 'albaran', '{}', '{}', 0.2, 'USD')`,
+        [doc.rows[0].id],
+      );
+      return doc.rows[0].id;
+    });
+    expect(extracted).toBeTruthy();
+
+    const stats = (role: "anon" | "authenticated", userId: string | null) =>
+      as(role, userId, async () => {
+        const result = await db.query<{ stats: Record<string, unknown> }>(
+          "select public.dashboard_stats(now() - interval '1 day', now() - interval '7 days', now() - interval '31 days') as stats",
+        );
+        return result.rows[0].stats;
+      });
+
+    const seen = await stats("authenticated", operatorId);
+    expect((seen.by_status as Record<string, number>).extracted).toBe(1);
+    // Two extraction versions of one document count as one processed document.
+    expect(seen.processed_today).toBe(1);
+    expect(seen.processed_week).toBe(1);
+    expect(Number(seen.average_confidence)).toBe(0.9);
+    expect(seen.costs_month).toEqual([{ currency: "USD", amount: "0.330000" }]);
+
+    // RLS applies inside the function: an inactive user gets empty figures.
+    const hidden = await stats("authenticated", inactiveId);
+    expect(hidden).toMatchObject({ by_status: {}, processed_today: 0, average_confidence: null, costs_month: [] });
+    await expect(stats("anon", null)).rejects.toThrow(/permission denied/);
+  });
+
   it("allows only one child document per page range of a parent", async () => {
     const child = `insert into public.documents
       (parent_document_id, source_page_start, source_page_end, original_filename, storage_path, mime_type, size_bytes, file_hash)

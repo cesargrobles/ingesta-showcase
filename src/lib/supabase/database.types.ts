@@ -772,6 +772,10 @@ export type Database = {
         Args: { p_job_id: string; p_worker_id: string }
         Returns: boolean
       }
+      dashboard_stats: {
+        Args: { p_month: string; p_today: string; p_week: string }
+        Returns: Json
+      }
       extend_job_lease: {
         Args: {
           p_job_id: string

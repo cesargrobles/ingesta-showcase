@@ -49,6 +49,18 @@ export const serverEnvSchema = z
      */
     WORKER_SECRET: optional(z.string().min(24)),
     CRON_SECRET: optional(z.string().min(24)),
+    /**
+     * Start processing inside the web server right after an upload. Set it to
+     * "false" when jobs must run elsewhere (for example `pnpm worker` on a
+     * machine that can reach local models).
+     */
+    WORKER_INLINE: z.preprocess(
+      blankToUndefined,
+      z
+        .enum(["true", "false"])
+        .default("true")
+        .transform((value) => value === "true"),
+    ),
     /** Jobs the worker endpoint runs in parallel. */
     WORKER_CONCURRENCY: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).max(10).default(2)),
 
