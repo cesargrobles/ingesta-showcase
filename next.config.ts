@@ -3,6 +3,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // The dev server only answers this machine by default. DEV_ALLOWED_ORIGINS
+  // (from .env.local) lets other devices on the local network use it too.
+  allowedDevOrigins: (process.env.DEV_ALLOWED_ORIGINS ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
   // The worker endpoint renders PDFs and decodes images with native and
   // WebAssembly packages that must be loaded by Node, not bundled.
   serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas", "sharp", "heic-convert", "tesseract.js"],
