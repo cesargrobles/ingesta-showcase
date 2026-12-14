@@ -54,6 +54,10 @@ Sign-up is disabled on purpose: users are created with `pnpm user:create`.
   from its content, size, duplicates by hash) and sent straight to private
   storage with a one-time signed URL. Then the batch view shows each document
   moving through the pipeline and what the batch cost.
+- **Revisión** (click any document): the scanned page on the left, the extracted
+  data as an editable form on the right, and the other documents of the batch in
+  a list. Selecting a field shows the page and the text it was read from. See
+  "Reviewing a document" below.
 - **Ajustes**: extractors (with a connection test that never shows a key), data
   residency, preprocess, thresholds, formats and Acme's entities. Read-only
   unless you are an administrator.
@@ -97,6 +101,36 @@ pnpm worker --once                           # process the queue and exit
   called by a scheduler with `Authorization: Bearer $WORKER_SECRET`. Both run the
   same loop.
 
+## Reviewing a document
+
+The review screen is also the tool for labelling the gold set.
+
+- **Two copies of the data.** `extractions.data` is what the extractor read and
+  never changes. `extractions.reviewed_data` is the reviewer's working copy. A
+  field is "edited" when the two differ, so putting the original value back
+  un-edits it.
+- **Saving.** Every correction is saved when the field is left. One database
+  function (`save_review`) writes the working copy, one `field_corrections` row
+  per change (who, when, from what, to what) and the document's summary columns
+  together. Two people saving the same document at once cannot overwrite each
+  other: the later save is applied on top of the earlier one.
+- **Validation rules** are the same ones every extraction goes through
+  (`finalizeAlbaran`), run again after each save. What a person types is checked
+  but never changed and needs no source text. Acme can never be saved as the
+  supplier.
+- **Confidence** is shown as a lamp per field (thresholds in Ajustes); a pencil
+  replaces it on values a person wrote. "Solo campos a revisar" hides everything
+  that is confident and has no issue.
+- **Validar** moves the document to `validated` and opens the next one that still
+  needs review. With an error-level issue pending it asks for a written reason,
+  which is stored. A validated document is read-only until it is reopened.
+- **Other actions**: extract again (optionally with another extractor; versions
+  are kept and can be compared field by field), change the document type, mark
+  the document for the gold set with its split, and — administrators only —
+  send an illegible document to extraction anyway with a logged reason.
+- **Page images** are served by `/api/documents/[id]/pages/[page]`, which checks
+  the session and redirects to a signed URL that expires in five minutes.
+
 ## Try extraction on files
 
 Needs the database running (settings and Acme's tax ids come from it) and an
@@ -138,7 +172,7 @@ personal data). The terminal shows only counts, confidence, tokens and cost.
 ## Layout
 
 ```
-src/app/              routes: (auth)/login, (app)/inicio, carga (upload, batch, revision/[id]), ajustes, api/worker
+src/app/              routes: (auth)/login, (app)/inicio, carga (upload, batch, revision/[id]), ajustes, api/worker, api/documents
 src/components/       UI (shadcn components in components/ui)
 src/i18n/es.ts        every user-facing string
 src/lib/config/       env (Zod), settings schema, extractor profiles and residency policy
@@ -147,7 +181,8 @@ src/lib/supabase/     browser, server and service-role clients, session proxy
 src/lib/auth/         session reading and sign-in / sign-out actions
 src/lib/pipeline/     phases, stages (preprocess, extract), worker loop, store interface and its Supabase implementation
 src/lib/jobs/         job queue interface and its Postgres implementation
-src/lib/documents/    registering uploaded files as a batch
+src/lib/documents/    registering uploaded files as a batch, list queries and actions
+src/lib/review/       the reviewer's working copy: edits, validation, version comparison, actions
 src/lib/extraction/   Extractor contract, albarán schema, shared rules, LLM extractor and provider adapters, prompts
 src/lib/preprocess/   file type detection, PDF/image rendering, fitting images to provider limits
 supabase/migrations/  schema, RLS, storage buckets

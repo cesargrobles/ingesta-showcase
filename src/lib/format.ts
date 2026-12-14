@@ -62,6 +62,59 @@ export function formatMoney(value: number | string | null | undefined, currency:
   return `${amount} ${CURRENCY_SYMBOLS[code] ?? code}`;
 }
 
+const DECIMAL_STRING = /^(-?)(\d+)(?:\.(\d+))?$/;
+
+/**
+ * An exact decimal ("1234.5") the Spanish way ("1.234,5"), digit for digit:
+ * nothing is rounded, so what was read or typed is what is shown. Money asks
+ * for at least two decimals.
+ */
+export function formatDecimal(value: string | null | undefined, minDecimals = 0): string {
+  const match = value ? DECIMAL_STRING.exec(value) : null;
+  if (!match) return "";
+  const [, sign, whole, fraction = ""] = match;
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const decimals = fraction.padEnd(minDecimals, "0");
+  return `${sign}${grouped}${decimals ? `,${decimals}` : ""}`;
+}
+
+/**
+ * Reads a number typed by a person into an exact decimal string, or null when
+ * it is not a number. The comma is the decimal sign and dots group thousands
+ * ("1.234,56"). Without a comma, a dot is a decimal sign unless it groups
+ * thousands exactly: "3.5" is 3,5 but "1.500" is one thousand five hundred.
+ */
+export function parseDecimalInput(text: string): string | null {
+  const compact = text.replace(/\s/g, "");
+  let canonical: string;
+  if (compact.includes(",")) {
+    canonical = compact.replace(/\./g, "").replace(",", ".");
+  } else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(compact)) {
+    canonical = compact.replace(/\./g, "");
+  } else {
+    canonical = compact;
+  }
+  const match = DECIMAL_STRING.exec(canonical);
+  if (!match) return null;
+  const [, sign, whole, fraction] = match;
+  return `${sign}${whole.replace(/^0+(?=\d)/, "")}${fraction ? `.${fraction}` : ""}`;
+}
+
+/** Reads a date typed as dd/mm/aaaa (also with - or ., or a two-digit year) into YYYY-MM-DD, or null. */
+export function parseDateInput(text: string): string | null {
+  const trimmed = text.trim();
+  const typed = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/.exec(trimmed);
+  const iso = DATE_ONLY.exec(trimmed);
+  if (!typed && !iso) return null;
+  const day = Number(typed ? typed[1] : iso![3]);
+  const month = Number(typed ? typed[2] : iso![2]);
+  const yearText = typed ? typed[3] : iso![1];
+  const year = yearText.length === 2 ? 2000 + Number(yearText) : Number(yearText);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 /** Confidence from 0 to 1 as written in the settings: 0,95. */
 export function formatConfidence(value: number | null | undefined): string {
   return value === null || value === undefined ? "" : formatNumber(value, 2);
@@ -120,4 +173,10 @@ export function officeDayBounds(isoDay: string): { start: Date; end: Date } | nu
     start: officeDayStart(year, month, day),
     end: officeDayStart(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate()),
   };
+}
+
+/** Today's date (YYYY-MM-DD) in the office's time zone. */
+export function officeToday(now: Date = new Date()): string {
+  const { year, month, day } = officeParts(now);
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }

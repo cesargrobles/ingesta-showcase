@@ -143,6 +143,7 @@ export async function listDocuments(filters: DocumentFilters): Promise<DocumentL
   const { data, count, error } = await query
     .order("created_at", { ascending: false })
     .order("source_page_start", { ascending: true, nullsFirst: true })
+    .order("id", { ascending: true })
     .range(offset, offset + PAGE_SIZE - 1);
   if (error) throw new Error(`Could not load documents: ${error.message}`);
 
@@ -217,7 +218,9 @@ export async function getBatchView(batchId: string): Promise<BatchView | null> {
     .select(LIST_COLUMNS)
     .eq("batch_id", batchId)
     .order("created_at", { ascending: true })
-    .order("source_page_start", { ascending: true, nullsFirst: true });
+    .order("source_page_start", { ascending: true, nullsFirst: true })
+    // Files registered in the same instant keep one order between requests.
+    .order("id", { ascending: true });
   if (error) throw new Error(`Could not load the documents of the batch: ${error.message}`);
 
   const records = (data ?? []) as unknown as ListRecord[];

@@ -410,6 +410,85 @@ describe("job queue", () => {
     await expect(stats("anon", null)).rejects.toThrow(/permission denied/);
   });
 
+  it("saves a review in one go and refuses a save that started from a stale copy", async () => {
+    const { rows } = await db.query<{ id: string }>(
+      `insert into public.extractions
+         (document_id, version, extractor_profile, extractor_kind, schema_version, doc_type, data, reviewed_data)
+       values ($1, 90, 'test', 'llm', 'albaran-v1', 'albaran', '{"n":0}', '{"n":0}') returning id`,
+      [documentId],
+    );
+    const extractionId = rows[0].id;
+    await db.query("update public.documents set doc_type = 'albaran', current_extraction_id = $2 where id = $1", [documentId, extractionId]);
+
+    const save = (revision: number, n: number) =>
+      as("service_role", null, async () => {
+        const result = await db.query<{ revision: number | null }>(
+          "select public.save_review($1, $2, $3, $4, $5, $6, $7) as revision",
+          [
+            extractionId,
+            revision,
+            { n },
+            [{ code: "tax_id_invalid", severity: "warning", path: "supplierTaxId" }],
+            {
+              supplier_name: "SUMINISTROS EJEMPLO, S.L.",
+              supplier_nif: "B12345674",
+              document_number: "500124",
+              document_date: "2026-05-27",
+              order_number: null,
+              obra: "23/002-00",
+              total_amount: "7.03",
+              currency: "EUR",
+              overall_confidence: 0.975,
+              doc_subtype: "B",
+            },
+            [
+              { field_path: "albaranNumber", operation: "update", original_value: "500123", corrected_value: "500124" },
+              { field_path: "lines[o0]", operation: "remove_row", original_value: { description: "CINTA" }, corrected_value: null },
+            ],
+            adminId,
+          ],
+        );
+        return result.rows[0].revision;
+      });
+
+    expect(await save(0, 1)).toBe(1);
+    // A second reviewer who loaded revision 0 is turned away and nothing of theirs is written.
+    expect(await save(0, 2)).toBeNull();
+    expect(await save(1, 3)).toBe(2);
+
+    const extraction = await db.query<{ reviewed_data: { n: number }; data: { n: number }; review_revision: number }>(
+      "select reviewed_data, data, review_revision from public.extractions where id = $1",
+      [extractionId],
+    );
+    expect(extraction.rows[0]).toEqual({ reviewed_data: { n: 3 }, data: { n: 0 }, review_revision: 2 });
+
+    const corrections = await db.query<{ field_path: string; operation: string; corrected_by: string; original_value: unknown }>(
+      "select field_path, operation, corrected_by, original_value from public.field_corrections where extraction_id = $1 order by corrected_at",
+      [extractionId],
+    );
+    expect(corrections.rows.map((row) => row.field_path)).toEqual(["albaranNumber", "lines[o0]", "albaranNumber", "lines[o0]"]);
+    expect(corrections.rows[1]).toMatchObject({ operation: "remove_row", corrected_by: adminId, original_value: { description: "CINTA" } });
+
+    const summary = await db.query<Record<string, unknown>>(
+      "select supplier_nif, document_number, document_date::text, order_number, total_amount::text, overall_confidence::text, doc_subtype from public.documents where id = $1",
+      [documentId],
+    );
+    expect(summary.rows[0]).toEqual({
+      supplier_nif: "B12345674",
+      document_number: "500124",
+      document_date: "2026-05-27",
+      order_number: null,
+      total_amount: "7.03",
+      overall_confidence: "0.975",
+      doc_subtype: "B",
+    });
+
+    // Only the server may save; a signed-in user cannot call it directly.
+    await expect(
+      as("authenticated", adminId, () => db.query("select public.save_review($1, 2, '{}', '[]', '{}', '[]', $2)", [extractionId, adminId])),
+    ).rejects.toThrow(/permission denied/);
+  });
+
   it("allows only one child document per page range of a parent", async () => {
     const child = `insert into public.documents
       (parent_document_id, source_page_start, source_page_end, original_filename, storage_path, mime_type, size_bytes, file_hash)

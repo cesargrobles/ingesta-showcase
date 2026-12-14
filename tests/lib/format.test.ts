@@ -7,11 +7,15 @@ import {
   formatConfidence,
   formatDate,
   formatDateTime,
+  formatDecimal,
   formatFileSize,
   formatMoney,
   formatNumber,
   officeDayBounds,
   officePeriods,
+  officeToday,
+  parseDateInput,
+  parseDecimalInput,
 } from "@/lib/format";
 
 describe("Spanish formatting", () => {
@@ -52,6 +56,49 @@ describe("Spanish formatting", () => {
     const day = officeDayBounds("2026-07-15")!;
     expect([day.start.toISOString(), day.end.toISOString()]).toEqual(["2026-07-14T22:00:00.000Z", "2026-07-15T22:00:00.000Z"]);
     expect(officeDayBounds("15/07/2026")).toBeNull();
+  });
+});
+
+describe("values typed by a reviewer", () => {
+  it("shows exact decimals the Spanish way without rounding them", () => {
+    expect(formatDecimal("1234.5")).toBe("1.234,5");
+    expect(formatDecimal("1234.5", 2)).toBe("1.234,50");
+    expect(formatDecimal("4.300")).toBe("4,300");
+    expect(formatDecimal("-1234567.891")).toBe("-1.234.567,891");
+    expect(formatDecimal("3")).toBe("3");
+    expect(formatDecimal("3", 2)).toBe("3,00");
+    expect(formatDecimal(null)).toBe("");
+    expect(formatDecimal("abc")).toBe("");
+  });
+
+  it("reads numbers with a decimal comma, and a dot as decimal only when it cannot group thousands", () => {
+    expect(parseDecimalInput("1.234,56")).toBe("1234.56");
+    expect(parseDecimalInput(" 3,5 ")).toBe("3.5");
+    expect(parseDecimalInput("1 234,5")).toBe("1234.5");
+    expect(parseDecimalInput("1.500")).toBe("1500");
+    expect(parseDecimalInput("12.345.678")).toBe("12345678");
+    expect(parseDecimalInput("3.5")).toBe("3.5");
+    expect(parseDecimalInput("0.500")).toBe("0.500");
+    expect(parseDecimalInput("-7")).toBe("-7");
+    expect(parseDecimalInput("007,10")).toBe("7.10");
+    for (const bad of ["", "abc", "1,2,3", "1.2.3", "3 ½", "5€", ","]) expect(parseDecimalInput(bad), bad).toBeNull();
+    // What is shown after saving reads back as the same number.
+    for (const value of ["1234.56", "0.5", "1500", "4.300"]) expect(parseDecimalInput(formatDecimal(value))).toBe(value);
+  });
+
+  it("reads dates typed as dd/mm/aaaa and rejects days that do not exist", () => {
+    expect(parseDateInput("27/05/2026")).toBe("2026-05-27");
+    expect(parseDateInput("7/5/26")).toBe("2026-05-07");
+    expect(parseDateInput("27-05-2026")).toBe("2026-05-27");
+    expect(parseDateInput("27.05.2026")).toBe("2026-05-27");
+    expect(parseDateInput("2026-05-27")).toBe("2026-05-27");
+    expect(parseDateInput("29/02/2028")).toBe("2028-02-29");
+    for (const bad of ["", "30/02/2026", "29/02/2026", "05/27/2026", "27/05", "mayo", "2026-13-01"]) expect(parseDateInput(bad), bad).toBeNull();
+  });
+
+  it("knows today's date in the office's time zone", () => {
+    expect(officeToday(new Date("2026-07-31T23:30:00Z"))).toBe("2026-08-01");
+    expect(officeToday(new Date("2026-12-12T19:48:00Z"))).toBe("2026-12-12");
   });
 });
 

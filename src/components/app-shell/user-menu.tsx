@@ -9,8 +9,8 @@ export async function UserMenu() {
   const user = await getCurrentUser();
 
   return (
-    <div className="flex items-center gap-2">
-      <div className="min-w-0 flex-1">
+    <div className="flex items-center gap-2 group-has-[[data-review]]/shell:justify-center">
+      <div className="min-w-0 flex-1 group-has-[[data-review]]/shell:hidden">
         <p className="truncate text-sm font-medium">{user.fullName ?? user.email}</p>
         <p className="truncate text-xs text-muted-foreground">{es.role[user.role]}</p>
       </div>

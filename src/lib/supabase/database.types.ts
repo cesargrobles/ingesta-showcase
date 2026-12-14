@@ -467,6 +467,7 @@ export type Database = {
           prompt_version: string | null
           provider: string | null
           raw_output: Json | null
+          review_revision: number
           reviewed_data: Json
           schema_version: string
           source_extraction_ids: string[] | null
@@ -498,6 +499,7 @@ export type Database = {
           prompt_version?: string | null
           provider?: string | null
           raw_output?: Json | null
+          review_revision?: number
           reviewed_data: Json
           schema_version: string
           source_extraction_ids?: string[] | null
@@ -529,6 +531,7 @@ export type Database = {
           prompt_version?: string | null
           provider?: string | null
           raw_output?: Json | null
+          review_revision?: number
           reviewed_data?: Json
           schema_version?: string
           source_extraction_ids?: string[] | null
@@ -843,6 +846,18 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      save_review: {
+        Args: {
+          p_actor: string
+          p_corrections: Json
+          p_expected_revision: number
+          p_extraction_id: string
+          p_reviewed_data: Json
+          p_summary: Json
+          p_validation_results: Json
+        }
+        Returns: number
       }
     }
     Enums: {

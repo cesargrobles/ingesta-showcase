@@ -33,7 +33,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="es" className={`${sans.variable} ${mono.variable} h-full antialiased`}>
       <body className="min-h-full">
         <TooltipProvider>{children}</TooltipProvider>
-        <Toaster />
+        {/* At the top, clear of the action buttons that sit at the bottom of the screens. */}
+        <Toaster position="top-center" />
       </body>
     </html>
   );

@@ -24,8 +24,9 @@ export function NavLinks() {
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
+            title={label}
             className={cn(
-              "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors",
+              "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors group-has-[[data-review]]/shell:justify-center group-has-[[data-review]]/shell:py-2",
               "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               active
                 ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
@@ -33,7 +34,7 @@ export function NavLinks() {
             )}
           >
             <Icon className="size-4 shrink-0" aria-hidden />
-            {label}
+            <span className="group-has-[[data-review]]/shell:sr-only">{label}</span>
           </Link>
         );
       })}

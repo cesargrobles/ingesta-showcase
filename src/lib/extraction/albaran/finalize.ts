@@ -11,6 +11,9 @@
  *   - S vs C: a carta de porte hired by Acme cannot be subtype C.
  *   - A value without evidence, or not found in its own evidence, is flagged
  *     and its confidence capped.
+ *
+ * The same rules check a reviewer's working copy. What a person typed is
+ * never moved or blanked and needs no evidence (see `humanPaths`).
  */
 import Decimal from "decimal.js";
 import type { AppSettings } from "@/lib/config/settings";
@@ -29,6 +32,12 @@ export interface FinalizeContext {
   ownTaxIds: readonly string[];
   /** Today as YYYY-MM-DD, passed in so results are reproducible. */
   today: string;
+  /**
+   * Paths whose value was typed by a reviewer ("supplierName",
+   * "transport.carrier", "lines.2" for a whole line). Their values are checked
+   * but never changed, and they need no evidence: the person is the source.
+   */
+  humanPaths?: ReadonlySet<string>;
 }
 
 export interface FinalizedAlbaran {
@@ -72,6 +81,7 @@ export function finalizeAlbaran(input: AlbaranExtraction, ctx: FinalizeContext):
   const add = (code: IssueCode, severity: IssueSeverity, path: string, params?: ValidationIssue["params"]) =>
     issues.push(params ? { code, severity, path, params } : { code, severity, path });
 
+  const human = ctx.humanPaths ?? new Set<string>();
   const ownIds = new Set(ctx.ownTaxIds.map(normalizeTaxId));
   const tolerance = new Decimal(ctx.settings.validation.amountTolerance);
 
@@ -99,19 +109,23 @@ export function finalizeAlbaran(input: AlbaranExtraction, ctx: FinalizeContext):
     }
   }
 
-  if (data.supplierTaxId.value && ownIds.has(data.supplierTaxId.value)) {
-    emptyField(data.supplierTaxId);
-    add("supplier_is_own_company", "warning", "supplierTaxId");
-  }
-  if (data.supplierName.value && OWN_NAME.test(data.supplierName.value)) {
-    emptyField(data.supplierName);
-    add("supplier_is_own_company", "warning", "supplierName");
-  }
+  // Acme is never the supplier. A value read by the extractor is dropped; a
+  // value typed by a person is reported as an error and left for them to fix.
+  const rejectOwnCompany = (path: "supplierTaxId" | "supplierName") => {
+    if (human.has(path)) {
+      add("supplier_is_own_company", "error", path);
+    } else {
+      emptyField(data[path]);
+      add("supplier_is_own_company", "warning", path);
+    }
+  };
+  if (data.supplierTaxId.value && ownIds.has(data.supplierTaxId.value)) rejectOwnCompany("supplierTaxId");
+  if (data.supplierName.value && OWN_NAME.test(data.supplierName.value)) rejectOwnCompany("supplierName");
   if (!data.supplierName.value && !data.supplierTaxId.value) add("supplier_missing", "warning", "supplierName");
 
   // --- Order number, requester, obra ----------------------------------------
   const order = data.orderNumber.value?.trim() ?? null;
-  if (order && !/\d/.test(order)) {
+  if (order && !/\d/.test(order) && !human.has("orderNumber")) {
     // A name where the order number goes is the person who ordered.
     if (!data.requester.value) data.requester = { ...data.orderNumber, value: order };
     emptyField(data.orderNumber);
@@ -166,7 +180,7 @@ export function finalizeAlbaran(input: AlbaranExtraction, ctx: FinalizeContext):
     const path = `lines.${index}`;
     if (line.quantity === null) add("line_missing_quantity", "warning", `${path}.quantity`);
     if (line.unit === null) linesWithoutUnit.push(line.lineNumber);
-    if (!line.evidence) {
+    if (!line.evidence && !human.has(path)) {
       add("missing_evidence", "warning", path);
       line.confidence = Math.min(line.confidence, UNSUPPORTED_VALUE_CONFIDENCE);
     }
@@ -199,7 +213,7 @@ export function finalizeAlbaran(input: AlbaranExtraction, ctx: FinalizeContext):
   // --- Evidence ----------------------------------------------------------------
   const checkEvidence = (path: string, field: AnyField, verbatim: boolean) => {
     const hasValue = Array.isArray(field.value) ? field.value.length > 0 : field.value !== null;
-    if (!hasValue) return;
+    if (!hasValue || human.has(path)) return;
     if (!field.evidence) {
       add("missing_evidence", "warning", path);
       field.confidence = Math.min(field.confidence, UNSUPPORTED_VALUE_CONFIDENCE);

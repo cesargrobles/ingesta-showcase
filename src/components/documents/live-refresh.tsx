@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 
 /** Several rows usually change together; refresh once for the burst. */
@@ -28,21 +29,31 @@ export function LiveRefresh({ batchId, poll = false }: { batchId?: string; poll?
       }, REFRESH_DELAY_MS);
     };
 
-    const channel = supabase
-      .channel(`documents:${batchId ?? "all"}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "documents", ...(batchId ? { filter: `batch_id=eq.${batchId}` } : {}) },
-        schedule,
-      )
-      .subscribe();
+    let cancelled = false;
+    let channel: RealtimeChannel | null = null;
+    void (async () => {
+      // Row level security decides what a subscriber may see, so the channel
+      // must join with the user's token. Right after the page loads the
+      // session is still being read; joining before that is refused.
+      await supabase.realtime.setAuth();
+      if (cancelled) return;
+      channel = supabase
+        .channel(`documents:${batchId ?? "all"}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "documents", ...(batchId ? { filter: `batch_id=eq.${batchId}` } : {}) },
+          schedule,
+        )
+        .subscribe();
+    })();
     const interval = poll ? setInterval(schedule, POLL_INTERVAL_MS) : null;
 
     return () => {
+      cancelled = true;
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
       if (interval) clearInterval(interval);
-      void supabase.removeChannel(channel);
+      if (channel) void supabase.removeChannel(channel);
     };
   }, [router, batchId, poll]);
 
