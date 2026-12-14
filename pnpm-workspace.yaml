@@ -1,3 +1,9 @@
+# Install scripts run only for the packages listed under onlyBuiltDependencies.
+# supabase: downloads the CLI binary for this system (used by the db:* scripts).
 ignoredBuiltDependencies:
+  - esbuild
   - sharp
+  - tesseract.js
   - unrs-resolver
+onlyBuiltDependencies:
+  - supabase

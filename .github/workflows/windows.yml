@@ -1,0 +1,37 @@
+# Follows the install steps of the README on Windows, where part of the team
+# runs the app: the same pnpm, a clean install, then lint, types, tests
+# (PDF rendering, HEIC decoding and OCR use native and WebAssembly packages)
+# and a production build. The database needs Docker with Linux containers,
+# which this runner does not have, so it is not started here.
+name: Windows
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      # Placeholders: the build only needs these to be present.
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: placeholder-for-the-build
+      SUPABASE_SECRET_KEY: placeholder-for-the-build
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+      - run: npm install -g pnpm@10.33.0
+      - run: pnpm install --frozen-lockfile
+      - name: The database tool was installed for this system
+        run: pnpm exec supabase --version
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build

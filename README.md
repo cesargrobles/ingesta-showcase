@@ -18,18 +18,75 @@ Supabase (Postgres, Storage, Auth, Realtime) · Zod · Vitest · pnpm.
 
 ## Run it locally
 
-Requirements: Node 22+, pnpm, Docker (for the local Supabase stack) and the
-Supabase CLI.
+Works the same on Windows, macOS and Linux. **On Windows, follow the
+step-by-step guide in Spanish: [docs/instalacion-windows.md](docs/instalacion-windows.md).**
+
+You need:
+
+- [Git](https://git-scm.com/downloads)
+- [Node.js](https://nodejs.org) 22 or newer (the LTS version is fine)
+- pnpm: `npm install -g pnpm@10.33.0`
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), open and
+  running. The database (Supabase) runs inside it; its command-line tool is
+  installed with the project, so there is nothing else to install.
+
+Then, in a terminal:
 
 ```bash
+git clone https://github.com/cesargrobles/ingesta-showcase.git
+cd ingesta-showcase
 pnpm install
-pnpm db:start                 # starts Supabase and applies supabase/migrations
-cp .env.example .env.local    # then paste the URL and keys that db:start printed
-pnpm user:create --email you@example.com --name "Your Name"   # first user = admin
-pnpm dev                      # http://localhost:3000
+pnpm db:start
+pnpm db:env
+pnpm user:create --email you@example.com --name "Your Name"
+pnpm dev
 ```
 
-Sign-up is disabled on purpose: users are created with `pnpm user:create`.
+| Step | What it does |
+|---|---|
+| `pnpm install` | Downloads the project's packages. |
+| `pnpm db:start` | Starts the database in Docker and creates its tables. The first time it downloads several GB and takes 10 to 20 minutes. |
+| `pnpm db:env` | Creates `.env.local` (from `.env.example`) with the address and keys of that database. |
+| `pnpm user:create` | Creates your account and prints its password once. The first account is the administrator. Sign-up is disabled on purpose: this is the only way to add people. |
+| `pnpm dev` | Starts the app at http://localhost:3000. Leave the terminal open; Ctrl+C stops it. |
+
+**To extract documents the app needs a model and its API key.** Open
+`.env.local` and fill in the `LLM_*` lines and the key they point to, as
+explained in `.env.example` and in "Try extraction on files" below. Restart
+`pnpm dev` after changing the file. Keys are never committed: `.env.local` is
+git-ignored, so pass them to a colleague privately, not through the repository.
+
+Each machine has its own database: documents uploaded on one computer are not
+visible on another.
+
+### Every day
+
+Open Docker Desktop, wait until it is running, then:
+
+```bash
+pnpm db:start
+pnpm dev
+```
+
+`pnpm db:stop` stops the database and keeps its data. `pnpm db:reset` deletes
+all of it and starts clean.
+
+### Getting a new version
+
+```bash
+git pull
+pnpm install
+pnpm db:migrate
+```
+
+`pnpm db:migrate` applies database changes that arrived with the new version,
+without touching the data. The database must be running.
+
+### Other devices on the same network
+
+Someone on the same network can use the app from their browser without
+installing anything: see the `DEV_ALLOWED_ORIGINS` section at the end of
+`.env.example`. They then share this machine's database.
 
 ## Commands
 
@@ -38,7 +95,9 @@ Sign-up is disabled on purpose: users are created with `pnpm user:create`.
 | `pnpm dev` / `pnpm build` / `pnpm start` | Next.js dev server, production build, production server |
 | `pnpm test` | Unit tests plus the migration tests (run on an in-process Postgres, no Docker needed) |
 | `pnpm typecheck` / `pnpm lint` | TypeScript and ESLint |
-| `pnpm db:start` / `db:stop` / `db:reset` | Local Supabase stack; `db:reset` re-applies all migrations |
+| `pnpm db:start` / `db:stop` / `db:reset` | Local Supabase stack; `db:reset` deletes the data and re-applies all migrations |
+| `pnpm db:env` | Writes the local stack's address and keys into `.env.local` (values already set are kept) |
+| `pnpm db:migrate` | Applies migrations that are not in the local database yet, keeping the data |
 | `pnpm db:types` | Regenerates `src/lib/supabase/database.types.ts` from the local database |
 | `pnpm user:create` | Creates a user (invite-only access) |
 | `pnpm ingest <files or folders>` | Uploads files as a batch: stores them, registers the documents and queues them |

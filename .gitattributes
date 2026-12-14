@@ -1,0 +1,9 @@
+# One line-ending style on every system (Windows included), so linting and
+# tests see the same bytes everywhere.
+* text=auto eol=lf
+
+*.heic binary
+*.ico binary
+*.png binary
+*.jpg binary
+*.pdf binary
