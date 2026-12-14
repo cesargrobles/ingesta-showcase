@@ -10,6 +10,7 @@ import { PIPELINE_STAGES } from "@/lib/pipeline/stages";
 import { pageImagePath } from "@/lib/pipeline/stages/preprocess-stage";
 import { runWorker } from "@/lib/pipeline/worker";
 import type { PageAnalyzer } from "@/lib/preprocess/analyzer";
+import type { WordReader } from "@/lib/source/word-reader";
 import { es } from "@/i18n/es";
 import { albaran, field } from "../extraction/fixtures";
 import { FakeAnalyzer, pagePng, pdfOf } from "../preprocess/helpers";
@@ -77,7 +78,7 @@ class FakeExtractor implements Extractor {
 function run(
   store: MemoryStore,
   queue: MemoryQueue,
-  parts: { analyzer?: PageAnalyzer; extractor?: Extractor; env?: typeof ENV } = {},
+  parts: { analyzer?: PageAnalyzer; extractor?: Extractor; env?: typeof ENV; wordReader?: WordReader | null } = {},
 ) {
   const analyzer = parts.analyzer ?? new FakeAnalyzer();
   const extractor = parts.extractor ?? new FakeExtractor();
@@ -93,6 +94,8 @@ function run(
     dependencies: {
       createExtractor: () => extractor,
       createPageAnalyzer: () => analyzer,
+      // Real OCR is tested on its own; here it would only slow every test down.
+      createWordReader: () => parts.wordReader ?? null,
       readApiKey: () => "test-key",
       today: () => "2026-12-12",
     },
@@ -255,6 +258,57 @@ describe("pipeline", () => {
     expect(extractor.calls).toHaveLength(2);
   });
 
+  it("stores where the words of each page are, for the file and for the documents split out of it", async () => {
+    const store = new MemoryStore();
+    const queue = new MemoryQueue();
+    const seen: number[] = [];
+    const wordReader: WordReader = {
+      id: "fake",
+      async readPages(pages) {
+        seen.push(pages.length);
+        return pages.map((_, index) => [{ text: `PALABRA${index + 1}`, x: 0.1, y: 0.2, w: 0.3, h: 0.05 }]);
+      },
+    };
+    const analyzer = new FakeAnalyzer({ 2: { blank: true }, 3: { documentIndex: 2 } }, [
+      { documentIndex: 1, docType: "albaran", albaranSubtype: "A", confidence: 0.9, reason: "Albarán impreso" },
+      { documentIndex: 2, docType: "albaran", albaranSubtype: "A", confidence: 0.9, reason: "Otro albarán" },
+    ]);
+    const parent = await upload(store, queue, ["ALBARAN 1", "", "ALBARAN 2"]);
+
+    await run(store, queue, { analyzer, wordReader });
+
+    // Blank pages are not read.
+    expect(seen).toEqual([2]);
+    const wordsOf = async (documentId: string) => (await store.listPages(documentId)).map((page) => [page.page_number, page.words]);
+    const first = [{ text: "PALABRA1", x: 0.1, y: 0.2, w: 0.3, h: 0.05 }];
+    const second = [{ text: "PALABRA2", x: 0.1, y: 0.2, w: 0.3, h: 0.05 }];
+    expect(await wordsOf(parent.id)).toEqual([
+      [1, first],
+      [2, null],
+      [3, second],
+    ]);
+    const children = store.children(parent.id);
+    expect(await wordsOf(children[1].id)).toEqual([[3, second]]);
+  });
+
+  it("carries on without word positions when reading them fails", async () => {
+    const store = new MemoryStore();
+    const queue = new MemoryQueue();
+    const wordReader: WordReader = {
+      id: "broken",
+      async readPages() {
+        throw new Error("engine crashed");
+      },
+    };
+    const doc = await upload(store, queue, ["ALBARAN 1"]);
+
+    const summary = await run(store, queue, { wordReader });
+
+    expect(summary).toMatchObject({ succeeded: 2, failed: 0, retried: 0 });
+    expect(store.documents.get(doc.id)!.status).toBe("extracted");
+    expect((await store.listPages(doc.id))[0].words).toBeNull();
+  });
+
   it("retries a temporary failure and records what the failed call cost", async () => {
     const store = new MemoryStore();
     const queue = new MemoryQueue();
@@ -392,7 +446,7 @@ describe("pipeline", () => {
       workerId: "worker-test",
       stopWhenIdle: true,
       sleep: tick,
-      dependencies: { createExtractor: () => new FakeExtractor(), createPageAnalyzer: () => new FakeAnalyzer(), readApiKey: () => "k" },
+      dependencies: { createExtractor: () => new FakeExtractor(), createPageAnalyzer: () => new FakeAnalyzer(), createWordReader: () => null, readApiKey: () => "k" },
     });
 
     // The worker only claims the types it has stages for, so the unknown job is left alone.

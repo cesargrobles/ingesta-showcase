@@ -9,12 +9,13 @@
  */
 import type { ServerEnv } from "@/lib/config/env";
 import { defaultExtractorIds, resolveExtractor } from "@/lib/config/extractors";
-import type { AppSettings, ExtractorProfile } from "@/lib/config/settings";
+import type { AppSettings, ExtractorProfile, WordReaderId } from "@/lib/config/settings";
 import type { PipelineStageId } from "@/lib/domain/document";
 import type { Extractor } from "@/lib/extraction/types";
 import type { Job, JobQueue, JobType } from "@/lib/jobs/queue";
 import type { Logger } from "@/lib/log";
 import type { PageAnalyzer } from "@/lib/preprocess/analyzer";
+import type { WordReader } from "@/lib/source/word-reader";
 import type { BatchRow, PipelineStore } from "./store";
 
 export interface StageContext {
@@ -26,6 +27,8 @@ export interface StageContext {
   logger: Logger;
   createExtractor(profile: ExtractorProfile): Extractor;
   createPageAnalyzer(profile: ExtractorProfile): PageAnalyzer;
+  /** Null when reading word positions is turned off. */
+  createWordReader(id: WordReaderId): WordReader | null;
   /** Reads an API key by env var name. Injectable for tests. */
   readApiKey?: (envName: string) => string | null;
   /** Today in Spain as YYYY-MM-DD. */

@@ -44,6 +44,7 @@ Sign-up is disabled on purpose: users are created with `pnpm user:create`.
 | `pnpm ingest <files or folders>` | Uploads files as a batch: stores them, registers the documents and queues them |
 | `pnpm worker` | Runs the pipeline worker (`--once` to process the queue and exit) |
 | `pnpm extract <files or folders>` | Runs stage 0 and extraction on local files without touching the database (see below) |
+| `pnpm words` | Reads word positions for pages that do not have them yet (documents processed before that feature, or while it was off) |
 
 ## Screens
 
@@ -131,6 +132,26 @@ The review screen is also the tool for labelling the gold set.
 - **Page images** are served by `/api/documents/[id]/pages/[page]`, which checks
   the session and redirects to a signed URL that expires in five minutes.
 
+### Where a value was read
+
+Selecting a field always shows its page and the text it was read from. When the
+place can be found, it is also marked on the page, and clicking a marked area
+selects its field.
+
+- During preprocess a **word reader** stores the words of each page with their
+  positions (`document_pages.words`, as fractions of the upright page image).
+  Today that is Tesseract running locally as WebAssembly: no page leaves the
+  machine and its Spanish language data ships as an npm package, so nothing is
+  downloaded at run time. It can be turned off in Ajustes → Preproceso. A
+  failure here never stops a document.
+- The review screen then looks for each field's source text among those words
+  (`src/lib/source/locate.ts`). A field is only marked when most of its text is
+  really found there, so a mark means "this text is here", never a guess.
+  Handwriting and very faint print are usually not found; those fields fall
+  back to page and text.
+- The reader is an interface (`WordReader`). A PDF text layer, another OCR
+  engine or an extractor that reports positions can fill the same column.
+
 ## Try extraction on files
 
 Needs the database running (settings and Acme's tax ids come from it) and an
@@ -183,6 +204,7 @@ src/lib/pipeline/     phases, stages (preprocess, extract), worker loop, store i
 src/lib/jobs/         job queue interface and its Postgres implementation
 src/lib/documents/    registering uploaded files as a batch, list queries and actions
 src/lib/review/       the reviewer's working copy: edits, validation, version comparison, actions
+src/lib/source/       where values are on the page: word reader (local OCR), text matching
 src/lib/extraction/   Extractor contract, albarán schema, shared rules, LLM extractor and provider adapters, prompts
 src/lib/preprocess/   file type detection, PDF/image rendering, fitting images to provider limits
 supabase/migrations/  schema, RLS, storage buckets

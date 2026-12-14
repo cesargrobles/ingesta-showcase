@@ -24,11 +24,11 @@ import { formatDateTime } from "@/lib/format";
 import type { DocumentErrorCode } from "@/lib/pipeline/errors";
 import { reopenDocument, validateDocument } from "@/lib/review/actions";
 import type { QueueItem, ReviewExtraction, ReviewView } from "@/lib/review/queries";
-import type { ReviewedAlbaran, TransportField } from "@/lib/review/reviewed";
+import { linePath, type ReviewedAlbaran, type TransportField } from "@/lib/review/reviewed";
 import type { ReviewState } from "@/lib/review/state";
 import { cn } from "@/lib/utils";
-import { issueMessage, labelOfPath, parseLinePath } from "./fields";
-import { PageViewer } from "./page-viewer";
+import { focusPath, issueMessage, labelOfPath, parseLinePath } from "./fields";
+import { PageViewer, type PageRegion } from "./page-viewer";
 import { ChangeTypeDialog, CompareDialog, ForceExtractDialog, OverrideDialog, ReextractDialog } from "./review-dialogs";
 import { ReviewForm, ValidationPanel } from "./review-form";
 import { useReviewState, type SaveStatus } from "./use-review-state";
@@ -176,7 +176,14 @@ function sourceOf(path: string | null, reviewed: ReviewedAlbaran): Source | null
   return null;
 }
 
-function SourceStrip({ source, byPerson }: { source: Source | null; byPerson: boolean }) {
+/** The path under which a field's place on the page is kept: a line for any of its cells. */
+function regionPathOf(path: string | null): string | null {
+  if (!path) return null;
+  const line = parseLinePath(path);
+  return line ? linePath(line.key) : path;
+}
+
+function SourceStrip({ source, byPerson, notLocated }: { source: Source | null; byPerson: boolean; notLocated: boolean }) {
   const t = es.review.source;
   return (
     <div className="min-h-[4.25rem] shrink-0 border-t bg-card px-3 py-2" aria-live="polite">
@@ -186,6 +193,7 @@ function SourceStrip({ source, byPerson }: { source: Source | null; byPerson: bo
             <span className="font-medium text-foreground">{source.label}</span>
             {source.page !== null && <span className="ml-2">{t.page(source.page)}</span>}
             {byPerson && <span className="ml-2">{t.byPerson}</span>}
+            {notLocated && <span className="ml-2">{t.notLocated}</span>}
           </p>
           <p className={cn("mt-0.5 line-clamp-2 text-sm", source.evidence ? "font-mono" : "text-muted-foreground")} title={source.evidence ?? undefined}>
             {source.evidence ?? t.none}
@@ -263,6 +271,21 @@ function ReviewSession({
   const activeLine = activePath ? parseLinePath(activePath) : null;
   const sourceByPerson = activePath !== null && (activeLine ? state.edited.some((path) => path.startsWith(`lines[${activeLine.key}]`)) : edited.has(activePath));
 
+  // Where the fields are on the page being shown, for the ones whose source text was found there.
+  const { sources } = view;
+  const activeRegion = regionPathOf(activePath);
+  const regions = useMemo<PageRegion[]>(() => {
+    const lineKeys = new Set(state.reviewed.lines.map((line) => linePath(line.key)));
+    return Object.entries(sources).flatMap(([path, boxes]) => {
+      const onPage = boxes.filter((box) => box.page === pageNumber);
+      // A line the reviewer has removed no longer has a row to select.
+      if (onPage.length === 0 || (path.startsWith("lines[") && !lineKeys.has(path))) return [];
+      return [{ path, label: labelOfPath(path, state.reviewed), boxes: onPage }];
+    });
+  }, [sources, pageNumber, state.reviewed]);
+  const hasPlaces = Object.keys(sources).length > 0;
+  const notLocated = hasPlaces && Boolean(source?.evidence) && activeRegion !== null && !(activeRegion in sources);
+
   const context = useMemo<ReviewFormContextValue>(
     () => ({
       state,
@@ -274,13 +297,14 @@ function ReviewSession({
       activePath,
       setActivePath: (path: string) => {
         setActivePath(path);
-        // Show the page the value was read from.
-        const page = sourceOf(path, latest.current.reviewed)?.page;
+        // Show the page the value was read from: where it was found, or else where the extractor says it is.
+        const region = regionPathOf(path);
+        const page = (region ? sources[region]?.[0]?.page : undefined) ?? sourceOf(path, latest.current.reviewed)?.page;
         if (page && pages.some((candidate) => candidate.number === page)) setPageNumber(page);
       },
       commit,
     }),
-    [state, extraction.original, edited, editable, view.thresholds, onlyToCheck, activePath, commit, pages],
+    [state, extraction.original, edited, editable, view.thresholds, onlyToCheck, activePath, commit, pages, sources],
   );
 
   const validate = (overrideReason?: string) =>
@@ -321,8 +345,20 @@ function ReviewSession({
     <ReviewFormContext.Provider value={context}>
       <SplitPanes
         left={
-          <PageViewer documentId={document.id} pages={pages} pageNumber={pageNumber} onPageChange={setPageNumber}>
-            <SourceStrip source={source} byPerson={sourceByPerson} />
+          <PageViewer
+            documentId={document.id}
+            pages={pages}
+            pageNumber={pageNumber}
+            onPageChange={setPageNumber}
+            regions={regions}
+            activeRegion={activeRegion}
+            onRegionSelect={(path) => {
+              // Selecting on the page works even when the field is filtered out of the form.
+              context.setActivePath(path);
+              focusPath(path);
+            }}
+          >
+            <SourceStrip source={source} byPerson={sourceByPerson} notLocated={notLocated} />
           </PageViewer>
         }
         right={

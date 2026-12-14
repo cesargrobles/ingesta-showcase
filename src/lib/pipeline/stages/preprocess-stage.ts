@@ -1,7 +1,7 @@
 /**
  * Stage 0 as a job: renders the uploaded file, stores its pages upright,
- * classifies it, splits it when it holds several documents and applies the
- * legibility gate. Ends with the document `queued` (and an extract job),
+ * reads where the words are on each page, classifies the file, splits it when
+ * it holds several documents and applies the legibility gate. Ends with the document `queued` (and an extract job),
  * `illegible`, or `split` into children that are each queued or illegible.
  */
 import { resolveExtractor } from "@/lib/config/extractors";
@@ -12,6 +12,7 @@ import type { PageAnalyzer } from "@/lib/preprocess/analyzer";
 import { FILE_TYPE_MIME } from "@/lib/preprocess/file-type";
 import { sha256Hex } from "@/lib/preprocess/image-ops";
 import { preprocessDocument, type DocumentPart, type PreprocessedPage } from "@/lib/preprocess/preprocess";
+import type { PageWord } from "@/lib/source/locate";
 import type { Json } from "@/lib/supabase/database.types";
 import { StageError } from "../errors";
 import { payloadString, resolveDocumentExtractor, type PipelineStage, type StageContext } from "../stage";
@@ -25,7 +26,13 @@ export function pageImagePath(rootDocumentId: string, pageNumber: number): strin
   return `${rootDocumentId}/p${String(pageNumber).padStart(4, "0")}.png`;
 }
 
-function pageRow(documentId: string, rootDocumentId: string, page: PreprocessedPage, threshold: number): PageInput {
+function pageRow(
+  documentId: string,
+  rootDocumentId: string,
+  page: PreprocessedPage,
+  threshold: number,
+  words: ReadonlyMap<number, PageWord[]>,
+): PageInput {
   const { dpi } = page.image;
   return {
     document_id: documentId,
@@ -40,7 +47,31 @@ function pageRow(documentId: string, rootDocumentId: string, page: PreprocessedP
     legible: page.legibility === null ? null : page.legibility >= threshold,
     legibility_score: page.legibility,
     legibility_reason: page.legibilityReason,
+    words: (words.get(page.pageNumber) ?? null) as Json | null,
   };
+}
+
+/**
+ * The words of each page and where they are, by page number. Empty when the
+ * reader is turned off or fails: pointing at the source is an extra, never a
+ * reason to stop a document.
+ */
+async function readWords(ctx: StageContext, settings: AppSettings, documentId: string, pages: PreprocessedPage[]): Promise<Map<number, PageWord[]>> {
+  const found = new Map<number, PageWord[]>();
+  const reader = ctx.createWordReader(settings.preprocess.wordReader);
+  const readable = pages.filter((page) => !page.blank);
+  if (!reader || readable.length === 0) return found;
+  try {
+    const words = await reader.readPages(
+      readable.map((page) => page.image),
+      { signal: ctx.signal },
+    );
+    readable.forEach((page, index) => found.set(page.pageNumber, words[index] ?? []));
+  } catch (error) {
+    if (ctx.signal.aborted) throw error;
+    ctx.logger.warn("preprocess.words_failed", { documentId, reader: reader.id });
+  }
+  return found;
 }
 
 /** Type and subtype for a document: what the user asked for wins over what the analyzer saw. */
@@ -120,7 +151,8 @@ export const preprocessStage: PipelineStage = {
     for (const page of allPages) {
       await store.uploadPageImage(pageImagePath(doc.id, page.pageNumber), page.image.data, page.image.mediaType);
     }
-    await store.upsertPages(allPages.map((page) => pageRow(doc.id, doc.id, page, threshold)));
+    const words = await readWords(ctx, settings, doc.id, allPages);
+    await store.upsertPages(allPages.map((page) => pageRow(doc.id, doc.id, page, threshold, words)));
     await store.updateDocument(doc.id, {
       page_count: result.pageCount,
       mime_type: FILE_TYPE_MIME[result.fileType],
@@ -158,7 +190,7 @@ export const preprocessStage: PipelineStage = {
             page_count: part.pages.length,
           },
         }));
-      await store.upsertPages(part.pages.map((page) => pageRow(child.id, doc.id, page, threshold)));
+      await store.upsertPages(part.pages.map((page) => pageRow(child.id, doc.id, page, threshold, words)));
       if (child.status === "queued") await queue.enqueue({ type: "extract", documentId: child.id, payload: extractPayload });
     }
     await store.transitionDocument({

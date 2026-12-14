@@ -11,6 +11,7 @@ import { loadSettings, loadCompanyEntities } from "@/lib/config/settings-store";
 import type { AlbaranSubtype, DocType, DocumentStatus, GoldSplit, PipelineStageId } from "@/lib/domain/document";
 import type { AlbaranExtraction } from "@/lib/extraction/schema/albaran";
 import { officeToday } from "@/lib/format";
+import { locateSources, parsePageWords, type PageWords, type SourceMap } from "@/lib/source/sources";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -89,6 +90,8 @@ export interface ReviewView {
   document: ReviewDocument;
   pages: ReviewPage[];
   extraction: ReviewExtraction | null;
+  /** Where each field was read on the pages, for the fields whose source text could be placed. */
+  sources: SourceMap;
   versions: ExtractionVersion[];
   queue: QueueItem[];
   corrections: CorrectionEntry[];
@@ -134,7 +137,7 @@ export async function getReviewView(documentId: string): Promise<ReviewView | nu
   const [pagesResult, versionsResult, queueResult, rules] = await Promise.all([
     db
       .from("document_pages")
-      .select("page_number, width_px, height_px, rotation_applied, rotation_uncertain, blank, legibility_score")
+      .select("page_number, width_px, height_px, rotation_applied, rotation_uncertain, blank, legibility_score, words")
       .eq("document_id", documentId)
       .order("page_number", { ascending: true }),
     db
@@ -214,6 +217,12 @@ export async function getReviewView(documentId: string): Promise<ReviewView | nu
     .map((profile) => ({ id: profile.id, label: profile.label }));
   const defaultId = defaultExtractorIds(rules.settings, env).primary;
 
+  const pageWords: PageWords[] = [];
+  for (const page of pagesResult.data ?? []) {
+    const words = parsePageWords(page.words);
+    if (words) pageWords.push({ number: page.page_number, words });
+  }
+
   const batch = doc.batch as { label: string | null } | null;
   const validator = doc.validator as { full_name: string | null; email: string } | null;
   return {
@@ -245,6 +254,7 @@ export async function getReviewView(documentId: string): Promise<ReviewView | nu
       legibility: page.legibility_score,
     })),
     extraction,
+    sources: extraction ? locateSources(extraction.reviewed, pageWords) : {},
     versions: (versionsResult.data ?? []).map((version) => ({
       id: version.id,
       version: version.version,

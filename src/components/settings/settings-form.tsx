@@ -400,6 +400,16 @@ export function SettingsForm({
           <Switch checked={draft.preprocess.fixRotation} onCheckedChange={(fixRotation) => set("preprocess", { fixRotation })} />
           {text.preprocess.fixRotation}
         </label>
+        <div>
+          <label className="flex items-center gap-2 text-sm">
+            <Switch
+              checked={draft.preprocess.wordReader !== "none"}
+              onCheckedChange={(on) => set("preprocess", { wordReader: on ? "tesseract" : "none" })}
+            />
+            {text.preprocess.wordReader}
+          </label>
+          <p className="mt-1 max-w-prose text-xs text-muted-foreground">{text.preprocess.wordReaderHint}</p>
+        </div>
         <Field label={text.preprocess.analyzer} hint={text.preprocess.analyzerHint}>
           {(id) => (
             <select id={id} value={draft.preprocess.analyzer ?? ""} onChange={(event) => set("preprocess", { analyzer: event.target.value || null })} className={cn(SELECT, "max-w-sm")}>

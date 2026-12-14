@@ -19,6 +19,7 @@ import type { Logger } from "@/lib/log";
 import { toStageError, type DocumentErrorCode } from "./errors";
 import type { PipelineStage, StageContext } from "./stage";
 import { StatusConflictError, type PipelineStore } from "./store";
+import { createWordReader } from "@/lib/source/word-reader";
 
 export interface WorkerOptions {
   store: PipelineStore;
@@ -43,7 +44,7 @@ export interface WorkerOptions {
   /** Stops claiming; running jobs are aborted. */
   signal?: AbortSignal;
   /** Overrides for tests. */
-  dependencies?: Partial<Pick<StageContext, "createExtractor" | "createPageAnalyzer" | "readApiKey" | "today">>;
+  dependencies?: Partial<Pick<StageContext, "createExtractor" | "createPageAnalyzer" | "createWordReader" | "readApiKey" | "today">>;
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -122,6 +123,7 @@ export async function runWorker(options: WorkerOptions): Promise<WorkerSummary> 
         logger: log,
         createExtractor: options.dependencies?.createExtractor ?? createExtractor,
         createPageAnalyzer: options.dependencies?.createPageAnalyzer ?? createPageAnalyzer,
+        createWordReader: options.dependencies?.createWordReader ?? createWordReader,
         readApiKey: options.dependencies?.readApiKey,
         today: options.dependencies?.today ?? madridToday,
       });

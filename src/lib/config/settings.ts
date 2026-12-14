@@ -17,6 +17,14 @@ export type LlmProviderId = (typeof LLM_PROVIDERS)[number];
 export const REASONING_EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
+/**
+ * What reads the words of each page and their positions, used to point at the
+ * place a value was read from. "tesseract" is local OCR: nothing leaves the
+ * machine. "none" turns the feature off.
+ */
+export const WORD_READERS = ["none", "tesseract"] as const;
+export type WordReaderId = (typeof WORD_READERS)[number];
+
 export const EXTRACTOR_KINDS = ["llm", "two_stage", "llamaparse"] as const;
 export type ExtractorKind = (typeof EXTRACTOR_KINDS)[number];
 
@@ -145,6 +153,8 @@ export const appSettingsSchema = z
         analyzer: z.string().nullable().default(null),
         /** Pages are downscaled to this long edge for inspection, which needs less detail than extraction. */
         analysisLongEdgePx: z.number().int().min(600).max(2576).default(1600),
+        /** Reads word positions so the review screen can mark where each value is on the page. */
+        wordReader: z.enum(WORD_READERS).default("tesseract"),
       })
       .prefault({}),
     confidence: z

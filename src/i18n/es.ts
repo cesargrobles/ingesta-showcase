@@ -509,6 +509,7 @@ export const es = {
       blank: "Página en blanco",
       rotationUncertain: "No se ha podido comprobar la orientación de esta página.",
       loadFailed: "No se ha podido cargar la imagen.",
+      regions: "Datos localizados en la página",
     },
     source: {
       label: "Texto de origen",
@@ -516,6 +517,7 @@ export const es = {
       none: "Sin texto de origen.",
       page: (page: number) => `pág. ${page}`,
       byPerson: "Valor escrito por una persona.",
+      notLocated: "No se ha podido localizar en la página.",
       lineLabel: (line: number) => `Línea ${line}`,
     },
     form: {
@@ -745,6 +747,8 @@ export const es = {
       legibilityHint: "De 0 a 1. Por debajo, el documento va a «Ilegible – reescanear».",
       split: "Dividir los PDF que contienen varios albaranes",
       fixRotation: "Enderezar las páginas escaneadas de lado o del revés",
+      wordReader: "Marcar en la página de dónde se ha leído cada dato",
+      wordReaderHint: "Se reconoce el texto impreso en el propio servidor; el documento no se envía a ningún sitio. No funciona con texto manuscrito.",
       analyzer: "Modelo que inspecciona las páginas",
       analyzerHint: "Decide la orientación, la legibilidad y el tipo de documento.",
       analyzerSame: "El mismo que extrae",
