@@ -4,6 +4,7 @@ import { createContext, useContext, useState } from "react";
 import { es } from "@/i18n/es";
 import type { AlbaranExtraction } from "@/lib/extraction/schema/albaran";
 import { parseDateInput, parseDecimalInput } from "@/lib/format";
+import type { ReviewConsensus } from "@/lib/review/queries";
 import type { ReviewEdit } from "@/lib/review/reviewed";
 import type { ReviewState } from "@/lib/review/state";
 import type { ConfidenceThresholds } from "@/components/documents/status-lamp";
@@ -16,6 +17,8 @@ export interface ReviewFormContextValue {
   original: AlbaranExtraction;
   /** Paths edited by a person, for quick lookup. */
   edited: ReadonlySet<string>;
+  /** What a second extractor read, when two read the document. */
+  consensus: ReviewConsensus | null;
   editable: boolean;
   thresholds: ConfidenceThresholds;
   onlyToCheck: boolean;

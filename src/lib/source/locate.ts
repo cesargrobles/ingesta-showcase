@@ -15,6 +15,10 @@
  * highlight on the page means "this text is here", never a guess.
  */
 
+import { editDistance, normalizeToken } from "@/lib/text";
+
+export { normalizeToken };
+
 /** A word on a page. Coordinates are fractions (0–1) of the upright page image, origin at the top left. */
 export interface PageWord {
   text: string;
@@ -41,32 +45,6 @@ const MAX_DX = 0.6;
 const MAX_DY = 0.045;
 /** Vertical distance counts more than horizontal: text runs in lines. */
 const DY_WEIGHT = 8;
-
-/** Letters and digits only, upper case, without accents: what survives OCR and re-typing. */
-export function normalizeToken(text: string): string {
-  return text
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toUpperCase()
-    .replace(/[^0-9A-Z]/g, "");
-}
-
-function editDistance(a: string, b: string, limit: number): number {
-  if (Math.abs(a.length - b.length) > limit) return limit + 1;
-  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
-  for (let i = 1; i <= a.length; i += 1) {
-    const current = [i];
-    let best = i;
-    for (let j = 1; j <= b.length; j += 1) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost);
-      best = Math.min(best, current[j]);
-    }
-    if (best > limit) return limit + 1;
-    previous = current;
-  }
-  return previous[b.length];
-}
 
 /**
  * How many characters of an evidence word a page word accounts for (0 = not a

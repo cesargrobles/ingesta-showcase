@@ -152,6 +152,33 @@ selects its field.
 - The reader is an interface (`WordReader`). A PDF text layer, another OCR
   engine or an extractor that reports positions can fill the same column.
 
+## Two extractors and consensus
+
+Extractors are profiles in Ajustes (or the `LLM_*` env vars). Two provider
+adapters exist: Anthropic (Claude) and Google Gemini; each profile names its
+model, the env var that holds its key, where it processes data and its prices.
+
+With **"Contrastar cada documento con un segundo extractor"** on, every
+document is read by both at the same time:
+
+- Each result is saved as its own extraction version, and a third version of
+  kind `consensus` merges them (`src/lib/consensus/merge.ts`). The first
+  extractor's values are the working values; nothing is ever taken from the
+  second one automatically.
+- Where both read the same, the field's confidence goes up to at least 0.95.
+  Where they differ, it is capped at 0.5 and the field gets a warning; the
+  review screen shows what the second extractor read, with a button to use it.
+- Numbers, dates, codes and tax ids must match exactly (ignoring punctuation
+  and trailing zeros); names and descriptions may differ slightly.
+- Lines are paired in document order by article code and description, so a row
+  one extractor skipped does not misalign the rest. Rows only one of them read
+  are flagged, and the second extractor's extra rows can be added with a click.
+- If one extractor cannot answer after the job's retries, the document carries
+  on with the other alone and says it was not cross-checked. What the other
+  one already produced is never paid for twice.
+- The document's cost is the sum of both runs. A re-extraction that names an
+  extractor runs that one alone.
+
 ## Try extraction on files
 
 Needs the database running (settings and Acme's tax ids come from it) and an
@@ -204,6 +231,7 @@ src/lib/pipeline/     phases, stages (preprocess, extract), worker loop, store i
 src/lib/jobs/         job queue interface and its Postgres implementation
 src/lib/documents/    registering uploaded files as a batch, list queries and actions
 src/lib/review/       the reviewer's working copy: edits, validation, version comparison, actions
+src/lib/consensus/    merging two extractions: comparing values, pairing lines, differences to review
 src/lib/source/       where values are on the page: word reader (local OCR), text matching
 src/lib/extraction/   Extractor contract, albarán schema, shared rules, LLM extractor and provider adapters, prompts
 src/lib/preprocess/   file type detection, PDF/image rendering, fitting images to provider limits

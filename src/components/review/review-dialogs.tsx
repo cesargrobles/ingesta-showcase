@@ -97,11 +97,11 @@ export function ReextractDialog({
   onOpenChange,
   documentId,
   extractors,
-  defaultExtractorId,
-}: DialogProps & { documentId: string; extractors: { id: string; label: string }[]; defaultExtractorId: string | null }) {
+}: DialogProps & { documentId: string; extractors: { id: string; label: string }[] }) {
   const t = es.review.actions;
   const id = useId();
-  const [extractor, setExtractor] = useState(defaultExtractorId ?? extractors[0]?.id ?? "");
+  // Empty means "as configured in Ajustes", which runs both extractors when consensus is on.
+  const [extractor, setExtractor] = useState("");
   const { pending, run } = useDialogAction(onOpenChange);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -116,6 +116,7 @@ export function ReextractDialog({
               {t.extractor}
             </label>
             <select id={id} value={extractor} onChange={(event) => setExtractor(event.target.value)} className={SELECT}>
+              <option value="">{t.defaultExtractor}</option>
               {extractors.map((option) => (
                 <option key={option.id} value={option.id}>
                   {option.label}

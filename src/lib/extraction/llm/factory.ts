@@ -6,6 +6,7 @@ import { getApiKey } from "@/lib/config/env";
 import type { LlmEndpoint } from "@/lib/config/settings";
 import { ExtractionError } from "@/lib/extraction/types";
 import { AnthropicProvider } from "./anthropic";
+import { GeminiProvider } from "./gemini";
 import type { LlmProvider } from "./provider";
 
 export function createLlmProvider(
@@ -19,8 +20,10 @@ export function createLlmProvider(
       if (!key) throw new ExtractionError("configuration", `Missing API key in ${endpoint.apiKeyEnv ?? "(no apiKeyEnv set)"}`, false);
       return new AnthropicProvider(endpoint, key);
     case "gemini":
+      if (!key) throw new ExtractionError("configuration", `Missing API key in ${endpoint.apiKeyEnv ?? "(no apiKeyEnv set)"}`, false);
+      return new GeminiProvider(endpoint, key);
     case "openai_compatible":
-      // Adapters arrive in later build steps (consensus and local models).
+      // Arrives with the local models step.
       throw new ExtractionError("configuration", `The ${endpoint.provider} adapter is not available yet`, false);
   }
 }

@@ -9,7 +9,7 @@ import { NORMALIZED_UNITS } from "@/lib/extraction/schema/albaran";
 import { formatConfidence } from "@/lib/format";
 import { LINE_CELLS, LINE_CELL_KIND, linePath, originalLineIndex, type LineCell, type ReviewedLine } from "@/lib/review/reviewed";
 import { cn } from "@/lib/utils";
-import { fieldId, issueMessage, issuesAt } from "./fields";
+import { alternativeAt, fieldId, issueMessage, issuesAt } from "./fields";
 import { useReviewForm, ValueInput, ValueSelect } from "./value-input";
 
 const UNIT_OPTIONS = NORMALIZED_UNITS.map((unit) => ({ value: unit, label: es.unit[unit] }));
@@ -48,7 +48,7 @@ export function lineNeedsCheck(
 }
 
 function LineRow({ line, columns }: { line: ReviewedLine; columns: readonly LineCell[] }) {
-  const { state, edited, editable, thresholds, activePath, setActivePath, commit } = useReviewForm();
+  const { state, edited, editable, thresholds, activePath, setActivePath, commit, consensus } = useReviewForm();
   const path = linePath(line.key);
   const added = originalLineIndex(line.key) === null;
   const touched = added || LINE_CELLS.some((cell) => edited.has(linePath(line.key, cell)));
@@ -74,10 +74,12 @@ function LineRow({ line, columns }: { line: ReviewedLine; columns: readonly Line
         const issues = issuesAt(state.issues, cellPath);
         const severity = issues[0]?.severity;
         const label = es.review.validation.line(line.lineNumber, es.lineCell[cell]);
+        // What the second extractor read goes in the tooltip; the strip under the page offers to use it.
+        const hints = [...issues.map(issueMessage), alternativeAt(consensus, edited, cellPath)?.text].filter(Boolean);
         return (
           <td
             key={cell}
-            title={issues.length > 0 ? issues.map(issueMessage).join(" ") : undefined}
+            title={hints.length > 0 ? hints.join(" ") : undefined}
             className={cn(
               "relative border-b border-l p-0",
               severity === "error" && "bg-stop-soft",

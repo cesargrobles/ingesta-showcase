@@ -7,6 +7,7 @@
  */
 import type { AppSettings } from "@/lib/config/settings";
 import type { DocumentStatus } from "@/lib/domain/document";
+import type { ValidationIssue } from "@/lib/extraction/issues";
 import type { Tables, TablesInsert, TablesUpdate } from "@/lib/supabase/database.types";
 
 export type DocumentRow = Tables<"documents">;
@@ -78,8 +79,10 @@ export interface PipelineStore {
   downloadPageImage(imagePath: string): Promise<Buffer | null>;
 
   insertExtraction(input: ExtractionInput): Promise<ExtractionRow>;
-  /** Newest extraction of a document created at or after `sinceIso`, if any. */
-  findExtractionSince(documentId: string, sinceIso: string): Promise<ExtractionRow | null>;
+  /** Extractions of a document created at or after `sinceIso`, oldest first. */
+  listExtractionsSince(documentId: string, sinceIso: string): Promise<ExtractionRow[]>;
+  /** Adds an issue to the stored validation results of an extraction. */
+  appendExtractionIssue(extractionId: string, issue: ValidationIssue): Promise<void>;
 
   /** Writes an audit entry about a document. `details` holds ids and numbers only, never document content. */
   recordEvent(action: string, documentId: string, details: Record<string, string | number | boolean | null>): Promise<void>;

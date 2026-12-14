@@ -35,6 +35,11 @@ export const ISSUE_CODES = [
   // Evidence
   "missing_evidence",
   "value_not_in_evidence",
+  // Consensus between two extractors
+  "consensus_mismatch",
+  "consensus_line_unmatched",
+  "consensus_extra_lines",
+  "consensus_unavailable",
 ] as const;
 export type IssueCode = (typeof ISSUE_CODES)[number];
 

@@ -23,6 +23,7 @@ import {
   type TransitionInput,
 } from "@/lib/pipeline/store";
 import { sha256Hex } from "@/lib/preprocess/image-ops";
+import type { ValidationIssue } from "@/lib/extraction/issues";
 
 export interface AuditEvent {
   action: string;
@@ -217,9 +218,14 @@ export class MemoryStore implements PipelineStore {
     return row;
   }
 
-  async findExtractionSince(documentId: string, sinceIso: string) {
-    const matches = this.extractions.filter((row) => row.document_id === documentId && row.created_at >= sinceIso);
-    return matches.at(-1) ?? null;
+  async listExtractionsSince(documentId: string, sinceIso: string) {
+    return this.extractions.filter((row) => row.document_id === documentId && row.created_at >= sinceIso);
+  }
+
+  async appendExtractionIssue(extractionId: string, issue: ValidationIssue) {
+    const row = this.extractions.find((candidate) => candidate.id === extractionId);
+    if (!row) throw new Error(`No extraction ${extractionId}`);
+    row.validation_results = [...((row.validation_results as unknown[]) ?? []), issue] as ExtractionRow["validation_results"];
   }
 
   async recordEvent(action: string, documentId: string, details: Record<string, string | number | boolean | null>) {

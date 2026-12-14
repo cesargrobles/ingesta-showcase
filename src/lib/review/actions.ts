@@ -12,6 +12,7 @@ import { es } from "@/i18n/es";
 import { ForbiddenError, getCurrentUser, requireAdmin } from "@/lib/auth/session";
 import { getServerEnv } from "@/lib/config/env";
 import { ExtractorPolicyError, resolveExtractor } from "@/lib/config/extractors";
+import { parseConsensusReport } from "@/lib/consensus/merge";
 import type { ActionResult } from "@/lib/documents/actions";
 import { DOC_TYPES, GOLD_SPLITS, type DocumentStatus, type PipelineStageId } from "@/lib/domain/document";
 import { retryStatusFor } from "@/lib/domain/status";
@@ -59,7 +60,7 @@ function summaryOf(reviewed: ReviewedAlbaran, overallConfidence: number): Docume
 async function loadExtractionRow(db: ServiceClient, documentId: string, extractionId: string) {
   const { data, error } = await db
     .from("extractions")
-    .select("id, version, doc_type, data, reviewed_data, validation_results, review_revision")
+    .select("id, version, doc_type, data, reviewed_data, validation_results, review_revision, consensus")
     .eq("id", extractionId)
     .eq("document_id", documentId)
     .maybeSingle();
@@ -121,6 +122,7 @@ export async function saveReviewEdits(input: z.input<typeof saveSchema>): Promis
       reviewed,
       row.review_revision,
       rules,
+      parseConsensusReport(row.consensus),
     );
     if (corrections.length === 0) return { ok: true, state };
     if (refusedEdit(issues)) return failed(es.review.errors.supplierIsOwnCompany);
@@ -195,6 +197,7 @@ export async function validateDocument(input: z.input<typeof validateSchema>): P
     toReviewed(row.reviewed_data),
     row.review_revision,
     await loadRuleContext(db),
+    parseConsensusReport(row.consensus),
   );
   const blocked = blockingIssues(state.storedIssues).length > 0;
   if (blocked && reason.length < 5) return failed(es.review.errors.reasonRequired);
@@ -351,6 +354,7 @@ export async function selectExtractionVersion(input: z.input<typeof versionSchem
     toReviewed(row.reviewed_data),
     row.review_revision,
     await loadRuleContext(db),
+    parseConsensusReport(row.consensus),
   );
   await store.updateDocument(documentId, { ...summaryOf(state.reviewed, state.overallConfidence), current_extraction_id: extractionId });
   await audit(db, user.id, "document.extraction_selected", documentId, { version: row.version });

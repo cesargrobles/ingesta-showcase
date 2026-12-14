@@ -14,11 +14,19 @@ export interface ProviderCapabilities {
   maxImagePixels: number;
   /** Largest encoded image the API accepts. */
   maxImageBytes: number;
+  /** Largest total of encoded images in one request, when the API caps the whole request. */
+  maxRequestImageBytes?: number;
   imageMediaTypes: readonly ImageMediaType[];
   /** How the provider is asked for JSON: a schema it enforces, or only the prompt. */
   structuredOutput: "json_schema" | "prompt_only";
   /** JSON Schema subset the provider accepts. */
   jsonSchemaRules: JsonSchemaRules;
+}
+
+/** Largest encoded size each of `count` images may have so the request stays within the provider's limits. */
+export function imageByteBudget(capabilities: ProviderCapabilities, count: number): number {
+  const share = capabilities.maxRequestImageBytes === undefined ? Infinity : Math.floor(capabilities.maxRequestImageBytes / Math.max(1, count));
+  return Math.min(capabilities.maxImageBytes, share);
 }
 
 export type ContentPart =

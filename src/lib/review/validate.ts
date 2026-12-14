@@ -3,6 +3,7 @@
  * same ones every extraction goes through (finalizeAlbaran); the only
  * difference is that values typed by a person are checked but never altered.
  */
+import { consensusIssues, type ConsensusComparison } from "@/lib/consensus/merge";
 import { finalizeAlbaran, type FinalizeContext } from "@/lib/extraction/albaran/finalize";
 import type { IssueCode, ValidationIssue } from "@/lib/extraction/issues";
 import type { AlbaranExtraction } from "@/lib/extraction/schema/albaran";
@@ -12,7 +13,7 @@ import { editedCells, editedPaths, originalLineIndex, type ReviewedAlbaran } fro
  * Notes about what the rules changed when the document was extracted. They
  * are kept for the reviewer until a person edits the field they refer to.
  */
-const CARRIED_CODES: ReadonlySet<IssueCode> = new Set(["order_number_moved_to_requester", "supplier_is_own_company"]);
+const CARRIED_CODES: ReadonlySet<IssueCode> = new Set(["order_number_moved_to_requester", "supplier_is_own_company", "consensus_unavailable"]);
 
 export interface ReviewResult {
   reviewed: ReviewedAlbaran;
@@ -35,6 +36,8 @@ export function reviewAlbaran(
   originalIssues: readonly ValidationIssue[],
   reviewed: ReviewedAlbaran,
   ctx: Omit<FinalizeContext, "humanPaths">,
+  /** How a second extractor's reading compares, when the extraction is a consensus. */
+  consensus: ConsensusComparison | null = null,
 ): ReviewResult {
   const human = humanPaths(original, reviewed);
   // finalizeAlbaran works on a deep copy, so line keys come through untouched.
@@ -47,9 +50,12 @@ export function reviewAlbaran(
       !human.has(issue.path) &&
       !result.issues.some((current) => current.code === issue.code && current.path === issue.path),
   );
+  const checked = result.data as ReviewedAlbaran;
+  // Differences between the two extractors stay open until a person edits the value.
+  const disputed = consensus ? consensusIssues(consensus, checked, new Set(editedPaths(original, checked))) : [];
   return {
-    reviewed: result.data as ReviewedAlbaran,
-    issues: [...result.issues, ...carried],
+    reviewed: checked,
+    issues: [...result.issues, ...disputed, ...carried],
     overallConfidence: result.overallConfidence,
   };
 }

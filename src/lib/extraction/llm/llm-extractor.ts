@@ -22,7 +22,7 @@ import {
 } from "@/lib/extraction/types";
 import { silentLogger } from "@/lib/log";
 import { fitImage } from "@/lib/preprocess/fit-image";
-import type { ContentPart, LlmProvider } from "./provider";
+import { imageByteBudget, type ContentPart, type LlmProvider } from "./provider";
 import { callStructured, type CallUsage } from "./structured-call";
 
 /** Room for thinking plus a long list of lines. */
@@ -61,7 +61,7 @@ export class LlmExtractor implements Extractor {
         fitImage(page, {
           maxLongEdgePx: capabilities.maxImageLongEdgePx,
           maxPixels: capabilities.maxImagePixels,
-          maxBytes: capabilities.maxImageBytes,
+          maxBytes: imageByteBudget(capabilities, input.pages.length),
           mediaTypes: capabilities.imageMediaTypes,
         }),
       ),

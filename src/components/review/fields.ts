@@ -89,6 +89,28 @@ export function labelOfPath(path: string, reviewed: ReviewedAlbaran): string {
   return validation.wholeDocument;
 }
 
+/**
+ * What the second extractor read for a path, when it differs from the first
+ * and nobody has decided yet. `usable` says whether that reading can be put
+ * in the field as it is.
+ */
+export function alternativeAt(
+  consensus: { secondaryLabel: string; differences: Record<string, { primary: unknown; secondary: unknown }> } | null,
+  edited: ReadonlySet<string>,
+  path: string | null,
+): { text: string; value: string | string[] | null; usable: boolean } | null {
+  const difference = consensus && path ? consensus.differences[path] : undefined;
+  if (!consensus || !path || !difference || edited.has(path)) return null;
+  const { secondary } = difference;
+  const usable = secondary === null || typeof secondary === "string" || Array.isArray(secondary);
+  const shown = displayValue(kindOfPath(path), secondary);
+  return {
+    text: shown ? es.review.form.alternative(consensus.secondaryLabel, shown) : es.review.form.alternativeEmpty(consensus.secondaryLabel),
+    value: usable ? (secondary as string | string[] | null) : null,
+    usable,
+  };
+}
+
 /** The message of an issue with its values filled in. */
 export function issueMessage(issue: ValidationIssue): string {
   const template: string = es.validationIssue[issue.code] ?? issue.code;

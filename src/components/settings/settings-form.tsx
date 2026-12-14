@@ -352,6 +352,31 @@ export function SettingsForm({
             </select>
           )}
         </Field>
+        <div>
+          <label className="flex items-center gap-2 text-sm">
+            <Switch
+              checked={draft.extraction.consensusEnabled}
+              onCheckedChange={(consensusEnabled) => set("extraction", { consensusEnabled })}
+            />
+            {text.extractors.consensus}
+          </label>
+          <p className="mt-1 max-w-prose text-xs text-muted-foreground">{text.extractors.consensusHint}</p>
+        </div>
+        {draft.extraction.consensusEnabled && (
+          <Field label={text.extractors.secondary} error={fields["extraction.secondaryExtractor"]}>
+            {(id) => (
+              <select id={id} value={draft.extraction.secondaryExtractor ?? ""} onChange={(event) => set("extraction", { secondaryExtractor: event.target.value || null })} className={cn(SELECT, "max-w-sm")}>
+                <option value="">{text.extractors.secondaryNone}</option>
+                {/* Any extractor but the one already used as the first. */}
+                {profiles
+                  .filter((profile) => profile.id !== (draft.extraction.defaultExtractor ?? envProfile?.id))
+                  .map((profile) => (
+                    <option key={profile.id} value={profile.id}>{profile.label}</option>
+                  ))}
+              </select>
+            )}
+          </Field>
+        )}
       </Section>
 
       <Section title={text.residency.title} help={text.residency.help}>

@@ -27,7 +27,7 @@ import type { QueueItem, ReviewExtraction, ReviewView } from "@/lib/review/queri
 import { linePath, type ReviewedAlbaran, type TransportField } from "@/lib/review/reviewed";
 import type { ReviewState } from "@/lib/review/state";
 import { cn } from "@/lib/utils";
-import { focusPath, issueMessage, labelOfPath, parseLinePath } from "./fields";
+import { alternativeAt, focusPath, issueMessage, labelOfPath, parseLinePath } from "./fields";
 import { PageViewer, type PageRegion } from "./page-viewer";
 import { ChangeTypeDialog, CompareDialog, ForceExtractDialog, OverrideDialog, ReextractDialog } from "./review-dialogs";
 import { ReviewForm, ValidationPanel } from "./review-form";
@@ -183,7 +183,18 @@ function regionPathOf(path: string | null): string | null {
   return line ? linePath(line.key) : path;
 }
 
-function SourceStrip({ source, byPerson, notLocated }: { source: Source | null; byPerson: boolean; notLocated: boolean }) {
+function SourceStrip({
+  source,
+  byPerson,
+  notLocated,
+  alternative,
+}: {
+  source: Source | null;
+  byPerson: boolean;
+  notLocated: boolean;
+  /** What the second extractor read for the selected value, and how to take it. */
+  alternative: { text: string; onUse: (() => void) | null } | null;
+}) {
   const t = es.review.source;
   return (
     <div className="min-h-[4.25rem] shrink-0 border-t bg-card px-3 py-2" aria-live="polite">
@@ -198,6 +209,20 @@ function SourceStrip({ source, byPerson, notLocated }: { source: Source | null; 
           <p className={cn("mt-0.5 line-clamp-2 text-sm", source.evidence ? "font-mono" : "text-muted-foreground")} title={source.evidence ?? undefined}>
             {source.evidence ?? t.none}
           </p>
+          {alternative && (
+            <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs text-caution-ink">
+              <span>{alternative.text}</span>
+              {alternative.onUse && (
+                <button
+                  type="button"
+                  className="font-medium underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={alternative.onUse}
+                >
+                  {es.review.form.useAlternative}
+                </button>
+              )}
+            </p>
+          )}
         </>
       ) : (
         <>
@@ -283,6 +308,15 @@ function ReviewSession({
       return [{ path, label: labelOfPath(path, state.reviewed), boxes: onPage }];
     });
   }, [sources, pageNumber, state.reviewed]);
+  // What the second extractor read for the selected value, when the two differ.
+  const disputed = alternativeAt(extraction.consensus, edited, activePath);
+  const alternative =
+    disputed && activePath
+      ? {
+          text: disputed.text,
+          onUse: editable && disputed.usable ? () => void commit({ op: "set", path: activePath, value: disputed.value }) : null,
+        }
+      : null;
   const hasPlaces = Object.keys(sources).length > 0;
   const notLocated = hasPlaces && Boolean(source?.evidence) && activeRegion !== null && !(activeRegion in sources);
 
@@ -291,6 +325,7 @@ function ReviewSession({
       state,
       original: extraction.original,
       edited,
+      consensus: extraction.consensus,
       editable,
       thresholds: view.thresholds,
       onlyToCheck,
@@ -304,7 +339,7 @@ function ReviewSession({
       },
       commit,
     }),
-    [state, extraction.original, edited, editable, view.thresholds, onlyToCheck, activePath, commit, pages, sources],
+    [state, extraction.original, extraction.consensus, edited, editable, view.thresholds, onlyToCheck, activePath, commit, pages, sources],
   );
 
   const validate = (overrideReason?: string) =>
@@ -358,7 +393,7 @@ function ReviewSession({
               focusPath(path);
             }}
           >
-            <SourceStrip source={source} byPerson={sourceByPerson} notLocated={notLocated} />
+            <SourceStrip source={source} byPerson={sourceByPerson} notLocated={notLocated} alternative={alternative} />
           </PageViewer>
         }
         right={
@@ -657,7 +692,6 @@ export function ReviewWorkspace({ view, isAdmin }: { view: ReviewView; isAdmin: 
         onOpenChange={closeDialog}
         documentId={document.id}
         extractors={view.extractors}
-        defaultExtractorId={view.defaultExtractorId}
       />
       <ChangeTypeDialog open={dialog === "type"} onOpenChange={closeDialog} documentId={document.id} current={document.docType} />
       {isAdmin && <ForceExtractDialog open={dialog === "force"} onOpenChange={closeDialog} documentId={document.id} />}

@@ -4,6 +4,7 @@
  * and after every save.
  */
 import type { AppSettings } from "@/lib/config/settings";
+import { parseConsensusReport, type ConsensusComparison } from "@/lib/consensus/merge";
 import type { GoldSplit } from "@/lib/domain/document";
 import type { ValidationIssue } from "@/lib/extraction/issues";
 import { albaranExtractionSchema, type AlbaranExtraction } from "@/lib/extraction/schema/albaran";
@@ -41,8 +42,9 @@ export function buildReviewState(
   reviewed: ReviewedAlbaran,
   revision: number,
   rules: RuleContext,
+  consensus: ConsensusComparison | null = null,
 ): ReviewState & { storedIssues: ValidationIssue[] } {
-  const result = reviewAlbaran(original, originalIssues, reviewed, rules);
+  const result = reviewAlbaran(original, originalIssues, reviewed, rules, consensus);
   return {
     revision,
     reviewed: result.reviewed,
@@ -56,11 +58,18 @@ export function buildReviewState(
 
 /** The state of an extraction row as stored. */
 export function reviewStateOfRow(
-  row: { data: unknown; reviewed_data: unknown; validation_results: unknown; review_revision: number },
+  row: { data: unknown; reviewed_data: unknown; validation_results: unknown; review_revision: number; consensus?: unknown },
   rules: RuleContext,
 ): ReviewState & { original: AlbaranExtraction } {
   const original = albaranExtractionSchema.parse(row.data);
-  const state = buildReviewState(original, storedIssues(row.validation_results), toReviewed(row.reviewed_data), row.review_revision, rules);
+  const state = buildReviewState(
+    original,
+    storedIssues(row.validation_results),
+    toReviewed(row.reviewed_data),
+    row.review_revision,
+    rules,
+    parseConsensusReport(row.consensus),
+  );
   return {
     original,
     revision: state.revision,

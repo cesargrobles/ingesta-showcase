@@ -78,7 +78,7 @@ class FakeExtractor implements Extractor {
 function run(
   store: MemoryStore,
   queue: MemoryQueue,
-  parts: { analyzer?: PageAnalyzer; extractor?: Extractor; env?: typeof ENV; wordReader?: WordReader | null } = {},
+  parts: { analyzer?: PageAnalyzer; extractor?: Extractor; extractors?: Record<string, Extractor>; env?: typeof ENV; wordReader?: WordReader | null } = {},
 ) {
   const analyzer = parts.analyzer ?? new FakeAnalyzer();
   const extractor = parts.extractor ?? new FakeExtractor();
@@ -92,7 +92,7 @@ function run(
     stopWhenIdle: true,
     sleep: tick,
     dependencies: {
-      createExtractor: () => extractor,
+      createExtractor: (profile) => parts.extractors?.[profile.id] ?? extractor,
       createPageAnalyzer: () => analyzer,
       // Real OCR is tested on its own; here it would only slow every test down.
       createWordReader: () => parts.wordReader ?? null,
@@ -307,6 +307,139 @@ describe("pipeline", () => {
     expect(summary).toMatchObject({ succeeded: 2, failed: 0, retried: 0 });
     expect(store.documents.get(doc.id)!.status).toBe("extracted");
     expect((await store.listPages(doc.id))[0].words).toBeNull();
+  });
+
+  describe("with two extractors (consensus)", () => {
+    /** Settings with a second extractor and consensus turned on. The first one is the server's default. */
+    function consensusStore(): MemoryStore {
+      const store = new MemoryStore();
+      store.settings = {
+        ...store.settings,
+        extraction: { ...store.settings.extraction, consensusEnabled: true, secondaryExtractor: "second" },
+        extractors: [
+          {
+            id: "second",
+            label: "Second",
+            kind: "llm",
+            enabled: true,
+            dataResidency: "eu",
+            llm: { provider: "gemini", model: "second-model", apiKeyEnv: "TEST_API_KEY", timeoutMs: 1000 },
+            pricing: { currency: "USD" },
+          },
+        ],
+      };
+      return store;
+    }
+    const secondResult = (data = albaran({ totalAmount: field("387.71", "TOTAL: EUR 387,71") })) => {
+      const base = extractionResult({ data });
+      return { ...base, meta: { ...base.meta, extractorProfile: "second", provider: "gemini" as const, model: "second-model", dataResidency: "eu" as const, estimatedCost: "0.002000" } };
+    };
+
+    it("runs both, keeps each result and shows the merged one", async () => {
+      const store = consensusStore();
+      const queue = new MemoryQueue();
+      const first = new FakeExtractor();
+      const second = new FakeExtractor([secondResult(albaran({ albaranNumber: field("500128"), totalAmount: field("387.71", "TOTAL: EUR 387,71") }))]);
+      const doc = await upload(store, queue, ["ALBARAN 1"]);
+
+      await run(store, queue, { extractors: { "env-default": first, second } });
+
+      expect(first.calls).toHaveLength(1);
+      expect(second.calls).toHaveLength(1);
+      expect(store.extractions.map((row) => [row.version, row.kind, row.extractor_profile])).toEqual(
+        expect.arrayContaining([
+          [3, "consensus", "env-default+second"],
+        ]),
+      );
+      expect(store.extractions.filter((row) => row.kind === "single").map((row) => row.extractor_profile).sort()).toEqual(["env-default", "second"]);
+
+      const merged = store.extractions.find((row) => row.kind === "consensus")!;
+      const singles = store.extractions.filter((row) => row.kind === "single");
+      expect(merged).toMatchObject({
+        model: "test-model + second-model",
+        extractor_kind: "consensus",
+        // As restricted as the more restricted of the two.
+        data_residency: "non_eu",
+        tokens_in: 2000,
+        estimated_cost: "0.010000",
+        cost_currency: "USD",
+      });
+      expect([...(merged.source_extraction_ids ?? [])].sort()).toEqual(singles.map((row) => row.id).sort());
+      expect((merged.consensus as { differences: object }).differences).toEqual({ albaranNumber: { primary: "500123", secondary: "500128" } });
+      expect((merged.validation_results as { code: string; path: string }[]).map((issue) => [issue.code, issue.path])).toContainEqual(["consensus_mismatch", "albaranNumber"]);
+
+      // The document shows the merged version, with the first extractor's value.
+      expect(store.documents.get(doc.id)).toMatchObject({ status: "extracted", current_extraction_id: merged.id, document_number: "500123" });
+    });
+
+    it("does not pay again for the extractor that already answered when the other one is retried", async () => {
+      const store = consensusStore();
+      const queue = new MemoryQueue();
+      const first = new FakeExtractor();
+      const second = new FakeExtractor([new ExtractionError("rate_limited", "Too many requests", true), secondResult()]);
+      const doc = await upload(store, queue, ["ALBARAN 1"]);
+
+      const summary = await run(store, queue, { extractors: { "env-default": first, second } });
+
+      expect(summary).toMatchObject({ retried: 1, failed: 0 });
+      expect(first.calls).toHaveLength(1);
+      expect(second.calls).toHaveLength(2);
+      expect(store.extractions.map((row) => row.kind).sort()).toEqual(["consensus", "single", "single"]);
+      expect(store.documents.get(doc.id)!.status).toBe("extracted");
+    });
+
+    it("carries on with one extractor when the other cannot answer, and says so", async () => {
+      const store = consensusStore();
+      const queue = new MemoryQueue();
+      const second = new FakeExtractor([new ExtractionError("refusal", "The model declined", false)]);
+      const doc = await upload(store, queue, ["ALBARAN 1"]);
+
+      const summary = await run(store, queue, { extractors: { second } });
+
+      expect(summary).toMatchObject({ failed: 0 });
+      expect(store.extractions).toHaveLength(1);
+      const [only] = store.extractions;
+      expect(only).toMatchObject({ kind: "single", extractor_profile: "env-default" });
+      expect(only.validation_results).toContainEqual({ code: "consensus_unavailable", severity: "info", path: "" });
+      expect(store.documents.get(doc.id)).toMatchObject({ status: "extracted", current_extraction_id: only.id });
+      expect(store.events).toContainEqual(
+        expect.objectContaining({ action: "extraction.consensus_unavailable", details: { extractorProfile: "second", code: "model_refusal" } }),
+      );
+    });
+
+    it("fails the document when neither extractor answers", async () => {
+      const store = consensusStore();
+      const queue = new MemoryQueue();
+      const refusal = () => new FakeExtractor([new ExtractionError("refusal", "The model declined", false)]);
+      const doc = await upload(store, queue, ["ALBARAN 1"]);
+
+      await run(store, queue, { extractors: { "env-default": refusal(), second: refusal() } });
+
+      expect(store.documents.get(doc.id)).toMatchObject({ status: "failed", error_message: "model_refusal" });
+      expect(store.extractions).toHaveLength(0);
+    });
+
+    it("runs a single extractor when the job names one", async () => {
+      const store = consensusStore();
+      const queue = new MemoryQueue();
+      const first = new FakeExtractor();
+      const second = new FakeExtractor([secondResult()]);
+      const doc = await upload(store, queue, ["ALBARAN 1"]);
+      await run(store, queue, { extractors: { "env-default": first, second } });
+
+      // A reviewer asks for a new extraction with the second extractor only.
+      store.documents.set(doc.id, { ...store.documents.get(doc.id)!, status: "queued" });
+      // Some time later: the earlier versions are older than the new job.
+      for (const row of store.extractions) row.created_at = new Date(Date.now() - 60_000).toISOString();
+      await queue.enqueue({ type: "extract", documentId: doc.id, payload: { extractorProfile: "second" } });
+      await run(store, queue, { extractors: { "env-default": first, second } });
+
+      expect(first.calls).toHaveLength(1);
+      expect(second.calls).toHaveLength(2);
+      const latest = store.extractions.at(-1)!;
+      expect(latest).toMatchObject({ kind: "single", extractor_profile: "second", version: 4 });
+      expect(store.documents.get(doc.id)!.current_extraction_id).toBe(latest.id);
+    });
   });
 
   it("retries a temporary failure and records what the failed call cost", async () => {

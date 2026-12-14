@@ -8,6 +8,8 @@ import type { AppSettings } from "@/lib/config/settings";
 import type { DocumentStatus } from "@/lib/domain/document";
 import { assertTransition, phaseForStatus } from "@/lib/domain/status";
 import { silentLogger, type Logger } from "@/lib/log";
+import type { ValidationIssue } from "@/lib/extraction/issues";
+import type { Json } from "@/lib/supabase/database.types";
 import type { ServiceClient } from "@/lib/supabase/service";
 import {
   StatusConflictError,
@@ -187,17 +189,26 @@ export class SupabasePipelineStore implements PipelineStore {
     throw new Error(`Could not assign a version to the extraction of document ${input.document_id}`);
   }
 
-  async findExtractionSince(documentId: string, sinceIso: string): Promise<ExtractionRow | null> {
+  async listExtractionsSince(documentId: string, sinceIso: string): Promise<ExtractionRow[]> {
     const { data, error } = await this.db
       .from("extractions")
       .select("*")
       .eq("document_id", documentId)
       .gte("created_at", sinceIso)
-      .order("version", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .order("version", { ascending: true });
     if (error) throw new Error(`Could not look up extractions of document ${documentId}: ${error.message}`);
-    return data;
+    return data ?? [];
+  }
+
+  async appendExtractionIssue(extractionId: string, issue: ValidationIssue): Promise<void> {
+    const { data, error } = await this.db.from("extractions").select("validation_results").eq("id", extractionId).single();
+    if (error) throw new Error(`Could not load extraction ${extractionId}: ${error.message}`);
+    const issues = Array.isArray(data.validation_results) ? data.validation_results : [];
+    const { error: updateError } = await this.db
+      .from("extractions")
+      .update({ validation_results: [...issues, issue as unknown as Json] })
+      .eq("id", extractionId);
+    if (updateError) throw new Error(`Could not update extraction ${extractionId}: ${updateError.message}`);
   }
 
   async recordEvent(action: string, documentId: string, details: Record<string, string | number | boolean | null>): Promise<void> {

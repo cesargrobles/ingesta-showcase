@@ -14,9 +14,9 @@ import type { EvidencedField } from "@/lib/extraction/schema/fields";
 import { formatConfidence, formatDateTime } from "@/lib/format";
 import { setGold } from "@/lib/review/actions";
 import type { CorrectionEntry, ReviewDocument, ReviewExtraction } from "@/lib/review/queries";
-import { HEADER_FIELD_KIND, TRANSPORT_FIELD_KIND, type FieldKind } from "@/lib/review/reviewed";
+import { HEADER_FIELD_KIND, LINE_CELLS, TRANSPORT_FIELD_KIND, linePath, type FieldKind } from "@/lib/review/reviewed";
 import { cn } from "@/lib/utils";
-import { displayValue, fieldId, focusPath, issueMessage, issuesAt, kindOfPath, labelOfPath } from "./fields";
+import { alternativeAt, displayValue, fieldId, focusPath, issueMessage, issuesAt, kindOfPath, labelOfPath } from "./fields";
 import { LinesTable, lineNeedsCheck } from "./lines-table";
 import { useReviewForm, ValueInput, ValueSelect } from "./value-input";
 
@@ -41,6 +41,27 @@ function IssueLines({ issues, className }: { issues: readonly ValidationIssue[];
         </li>
       ))}
     </ul>
+  );
+}
+
+/** What the second extractor read here, with a button to take its reading. */
+function Alternative({ path }: { path: string }) {
+  const { consensus, edited, editable, commit } = useReviewForm();
+  const alternative = alternativeAt(consensus, edited, path);
+  if (!alternative) return null;
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-2 px-1.5 text-xs text-caution-ink">
+      <span>{alternative.text}</span>
+      {editable && alternative.usable && (
+        <button
+          type="button"
+          className="font-medium underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => commit({ op: "set", path, value: alternative.value })}
+        >
+          {es.review.form.useAlternative}
+        </button>
+      )}
+    </p>
   );
 }
 
@@ -117,6 +138,7 @@ function FieldRow({ path, label, kind, field }: { path: string; label: string; k
       <div id={`${id}-avisos`}>
         <IssueLines issues={issues} className="px-1.5" />
       </div>
+      <Alternative path={path} />
     </Row>
   );
 }
@@ -235,9 +257,18 @@ export function ReviewForm({
   canCompare: boolean;
   onCompare: () => void;
 }) {
-  const { state, edited, editable, thresholds, onlyToCheck, commit } = useReviewForm();
+  const { state, edited, editable, thresholds, onlyToCheck, commit, consensus } = useReviewForm();
   const { reviewed, issues } = state;
   const t = es.review.form;
+
+  // Lines only the second extractor read, until the reviewer adds them.
+  const extraLines = consensus ? consensus.extraLines.filter((extra) => !reviewed.lines.some((line) => line.key === extra.key)) : [];
+  const addExtraLine = ({ key, line }: (typeof extraLines)[number]) => {
+    if (!commit({ op: "add_line", key, afterKey: null })) return;
+    for (const cell of LINE_CELLS) {
+      if (line[cell] !== null) commit({ op: "set", path: linePath(key, cell), value: line[cell] });
+    }
+  };
 
   const needsCheck = (path: string, confidence: number | null) =>
     issuesAt(issues, path).length > 0 || (!edited.has(path) && confidence !== null && confidence < thresholds.high);
@@ -260,7 +291,8 @@ export function ReviewForm({
   const showDocument = !onlyToCheck || showSubtype || showReadability || documentIssues.length > 0;
 
   const lineIssues = issuesAt(issues, "lines");
-  const showLines = !onlyToCheck || lineIssues.length > 0 || reviewed.lines.some((line) => lineNeedsCheck(line, issues, edited, thresholds.high));
+  const showLines =
+    !onlyToCheck || lineIssues.length > 0 || extraLines.length > 0 || reviewed.lines.some((line) => lineNeedsCheck(line, issues, edited, thresholds.high));
 
   const transport = reviewed.transport;
   const transportIssues = issuesAt(issues, "transport");
@@ -291,6 +323,7 @@ export function ReviewForm({
             <Row path="subtype" label={t.subtype} htmlFor={fieldId("subtype")} mark={<Mark edited={edited.has("subtype")} confidence={reviewed.subtype.confidence} />}>
               <ValueSelect id={fieldId("subtype")} path="subtype" value={reviewed.subtype.value} options={SUBTYPE_OPTIONS} emptyLabel={t.subtypeUnknown} />
               <IssueLines issues={issuesAt(issues, "subtype")} className="px-1.5" />
+              <Alternative path="subtype" />
             </Row>
           )}
           {showReadability && (
@@ -302,6 +335,7 @@ export function ReviewForm({
             >
               <ValueSelect id={fieldId("readability.status")} path="readability.status" value={reviewed.readability.status} options={READABILITY_OPTIONS} />
               <IssueLines issues={readabilityIssues} className="px-1.5" />
+              <Alternative path="readability.status" />
             </Row>
           )}
           {!onlyToCheck && (
@@ -316,6 +350,13 @@ export function ReviewForm({
                   )}
                 </div>
               </Row>
+              {consensus && (
+                <Row label={t.consensus}>
+                  <p className="flex min-h-7 items-center px-1.5 text-sm">
+                    {t.consensusInfo(consensus.primaryLabel, consensus.secondaryLabel, consensus.agreed, consensus.compared)}
+                  </p>
+                </Row>
+              )}
               <GoldRow document={document} suggestedSplit={suggestedSplit} />
             </>
           )}
@@ -342,6 +383,8 @@ export function ReviewForm({
           {!onlyToCheck && (
             <Row path="currency" label={t.currency} htmlFor={fieldId("currency")} mark={<Mark edited={edited.has("currency")} confidence={null} />}>
               <ValueInput id={fieldId("currency")} path="currency" kind="currency" value={reviewed.currency} className="w-28 font-mono uppercase placeholder:normal-case" />
+              <IssueLines issues={issuesAt(issues, "currency")} className="px-1.5" />
+              <Alternative path="currency" />
             </Row>
           )}
           {amounts}
@@ -352,6 +395,27 @@ export function ReviewForm({
         <Section id="seccion-lines" title={`${t.sections.lines} (${reviewed.lines.length})`}>
           <IssueLines issues={lineIssues} className="border-b px-3 py-1.5" />
           <LinesTable />
+          {extraLines.length > 0 && consensus && (
+            <div className="border-b px-3 py-2">
+              <p className="text-xs font-medium text-caution-ink">{es.review.lines.extraTitle(consensus.secondaryLabel)}</p>
+              <ul className="mt-1 space-y-1">
+                {extraLines.map((extra) => (
+                  <li key={extra.key} className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="min-w-0 truncate">
+                      {[extra.line.supplierArticleCode, extra.line.description ?? es.review.lines.extraNoDescription, displayValue("decimal", extra.line.quantity)]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </span>
+                    {editable && (
+                      <Button type="button" variant="outline" size="xs" onClick={() => addExtraLine(extra)}>
+                        {es.review.lines.extraAdd}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </Section>
       )}
 

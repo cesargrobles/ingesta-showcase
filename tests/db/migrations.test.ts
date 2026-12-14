@@ -377,12 +377,20 @@ describe("job queue", () => {
                  '{"estimatedCost": "0.030000", "costCurrency": "USD"}')
          returning id`,
       );
-      await db.query(
+      const runs = await db.query<{ id: string }>(
         `insert into public.extractions
            (document_id, version, extractor_profile, extractor_kind, schema_version, doc_type, data, reviewed_data, estimated_cost, cost_currency)
          values ($1, 1, 'p', 'llm', 'albaran-v1', 'albaran', '{}', '{}', 0.1, 'USD'),
-                ($1, 2, 'p', 'llm', 'albaran-v1', 'albaran', '{}', '{}', 0.2, 'USD')`,
+                ($1, 2, 'p', 'llm', 'albaran-v1', 'albaran', '{}', '{}', 0.2, 'USD')
+         returning id`,
         [doc.rows[0].id],
+      );
+      // The consensus of the two carries their summed cost, which must not be counted again.
+      await db.query(
+        `insert into public.extractions
+           (document_id, version, kind, source_extraction_ids, extractor_profile, extractor_kind, schema_version, doc_type, data, reviewed_data, estimated_cost, cost_currency)
+         values ($1, 3, 'consensus', $2, 'p+q', 'consensus', 'albaran-v1', 'albaran', '{}', '{}', 0.3, 'USD')`,
+        [doc.rows[0].id, runs.rows.map((row) => row.id)],
       );
       return doc.rows[0].id;
     });
@@ -398,7 +406,7 @@ describe("job queue", () => {
 
     const seen = await stats("authenticated", operatorId);
     expect((seen.by_status as Record<string, number>).extracted).toBe(1);
-    // Two extraction versions of one document count as one processed document.
+    // Several extraction versions of one document count as one processed document.
     expect(seen.processed_today).toBe(1);
     expect(seen.processed_week).toBe(1);
     expect(Number(seen.average_confidence)).toBe(0.9);

@@ -9,7 +9,7 @@ import type { z } from "zod";
 import type { ExtractorProfile } from "@/lib/config/settings";
 import type { DataResidency } from "@/lib/domain/document";
 import { estimateCost } from "@/lib/extraction/cost";
-import type { ContentPart, LlmProvider } from "@/lib/extraction/llm/provider";
+import { imageByteBudget, type ContentPart, type LlmProvider } from "@/lib/extraction/llm/provider";
 import { callStructured, type CallUsage } from "@/lib/extraction/llm/structured-call";
 import { ExtractionError, type PageImage } from "@/lib/extraction/types";
 import { silentLogger, type Logger } from "@/lib/log";
@@ -137,7 +137,7 @@ export class LlmPageAnalyzer implements PageAnalyzer {
         fitImage(page, {
           maxLongEdgePx: Math.min(options.longEdgePx, capabilities.maxImageLongEdgePx),
           maxPixels: capabilities.maxImagePixels,
-          maxBytes: capabilities.maxImageBytes,
+          maxBytes: imageByteBudget(capabilities, pages.length),
           mediaTypes: capabilities.imageMediaTypes,
         }),
       ),

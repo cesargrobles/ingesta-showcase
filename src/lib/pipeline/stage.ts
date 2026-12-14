@@ -58,6 +58,22 @@ export function resolveDocumentExtractor(
   return resolveExtractor(id, settings, ctx.env, ctx.readApiKey);
 }
 
+/**
+ * The second extractor for consensus mode: the batch's own choice, else the
+ * one in settings when consensus is turned on. Null when there is none or it
+ * is the same as the first. Throws ExtractorPolicyError when it may not run.
+ */
+export function resolveSecondaryExtractor(
+  ctx: StageContext,
+  settings: AppSettings,
+  batch: BatchRow | null,
+  primary: ExtractorProfile,
+): ExtractorProfile | null {
+  const id = batch?.secondary_extractor ?? defaultExtractorIds(settings, ctx.env).secondary;
+  if (!id || id === primary.id) return null;
+  return resolveExtractor(id, settings, ctx.env, ctx.readApiKey);
+}
+
 export function payloadString(job: Job, key: string): string | null {
   const value = job.payload[key];
   return typeof value === "string" && value.length > 0 ? value : null;

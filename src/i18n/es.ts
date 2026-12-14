@@ -237,6 +237,10 @@ const validationIssue: Record<IssueCode, string> = {
   net_amount_mismatch: "La suma de las líneas no coincide con el neto (suma {expected}).",
   missing_evidence: "El valor no tiene texto de origen que lo respalde.",
   value_not_in_evidence: "El valor no coincide con el texto de origen.",
+  consensus_mismatch: "Los dos extractores no han leído lo mismo.",
+  consensus_line_unmatched: "El segundo extractor no ha leído esta línea.",
+  consensus_extra_lines: "El segundo extractor ha leído {count} líneas que el primero no.",
+  consensus_unavailable: "Solo ha respondido uno de los dos extractores, así que los datos no se han contrastado.",
 };
 
 /** Why a document was sent to "Ilegible – reescanear" before extraction. */
@@ -548,6 +552,12 @@ export const es = {
       currency: "Moneda",
       extraction: "Extracción",
       extractionInfo: (version: number, label: string, date: string) => `Versión ${version}, ${label}, ${date}`,
+      consensus: "Contraste",
+      consensusInfo: (first: string, second: string, agreed: number, compared: number) =>
+        `${first} y ${second} coinciden en ${agreed} de ${compared} datos`,
+      alternative: (label: string, value: string) => `${label} ha leído «${value}»`,
+      alternativeEmpty: (label: string) => `${label} no ha leído nada aquí`,
+      useAlternative: "Usar",
       subtypeReason: "Motivo del subtipo",
       readabilityReason: "Legibilidad",
     },
@@ -560,6 +570,9 @@ export const es = {
       added: "Línea añadida a mano",
       number: "N.º",
       count: (count: number) => (count === 1 ? "1 línea" : `${count} líneas`),
+      extraTitle: (label: string) => `Líneas que solo ha leído ${label}`,
+      extraAdd: "Añadir",
+      extraNoDescription: "Sin descripción",
     },
     transport: {
       add: "Añadir datos de transporte",
@@ -589,7 +602,7 @@ export const es = {
       reextractBody:
         "Se crea una versión nueva con el extractor elegido. La versión actual y sus correcciones se conservan y se pueden comparar, pero las correcciones no pasan a la versión nueva.",
       extractor: "Extractor",
-      defaultExtractor: "Extractor por defecto",
+      defaultExtractor: "Los de Ajustes (con contraste si está activado)",
       reextractConfirm: "Extraer de nuevo",
       reextractQueued: "El documento ha vuelto a la cola de extracción.",
       changeType: "Cambiar tipo de documento",
@@ -679,6 +692,11 @@ export const es = {
       add: "Añadir extractor",
       default: "Extractor por defecto",
       defaultFromServer: (label: string) => `El del servidor: ${label}`,
+      consensus: "Contrastar cada documento con un segundo extractor",
+      consensusHint:
+        "Cada documento se envía a los dos extractores y cuesta la suma de ambos. Donde coinciden, la confianza sube; donde no, el dato queda marcado para revisar con las dos lecturas.",
+      secondary: "Segundo extractor",
+      secondaryNone: "Elige un extractor",
     },
     test: {
       run: "Probar conexión",

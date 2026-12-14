@@ -9,7 +9,8 @@ import { defaultExtractorIds, extractorBlocker, listExtractorProfiles } from "@/
 import type { AppSettings } from "@/lib/config/settings";
 import { loadSettings, loadCompanyEntities } from "@/lib/config/settings-store";
 import type { AlbaranSubtype, DocType, DocumentStatus, GoldSplit, PipelineStageId } from "@/lib/domain/document";
-import type { AlbaranExtraction } from "@/lib/extraction/schema/albaran";
+import { extraLineKey, parseConsensusReport } from "@/lib/consensus/merge";
+import type { AlbaranExtraction, AlbaranLine } from "@/lib/extraction/schema/albaran";
 import { officeToday } from "@/lib/format";
 import { locateSources, parsePageWords, type PageWords, type SourceMap } from "@/lib/source/sources";
 import { createClient } from "@/lib/supabase/server";
@@ -57,7 +58,21 @@ export interface CorrectionEntry {
   at: string;
 }
 
+/** How a second extractor's reading compares with the one being reviewed. */
+export interface ReviewConsensus {
+  primaryLabel: string;
+  secondaryLabel: string;
+  /** Field path → the two readings, for the values that differ. */
+  differences: Record<string, { primary: unknown; secondary: unknown }>;
+  /** Lines only the second extractor read, with the key each gets if the reviewer adds it. */
+  extraLines: { key: string; line: AlbaranLine }[];
+  compared: number;
+  agreed: number;
+}
+
 export interface ReviewExtraction extends ReviewState {
+  /** Null unless two extractors read the document. */
+  consensus: ReviewConsensus | null;
   id: string;
   version: number;
   original: AlbaranExtraction;
@@ -168,7 +183,7 @@ export async function getReviewView(documentId: string): Promise<ReviewView | nu
       db
         .from("extractions")
         .select(
-          "id, version, doc_type, model, extractor_profile, created_at, data, reviewed_data, validation_results, review_revision, estimated_cost, cost_currency",
+          "id, version, doc_type, model, extractor_profile, created_at, data, reviewed_data, validation_results, review_revision, estimated_cost, cost_currency, consensus",
         )
         .eq("id", doc.current_extraction_id)
         .maybeSingle(),
@@ -186,8 +201,17 @@ export async function getReviewView(documentId: string): Promise<ReviewView | nu
 
     if (row && row.doc_type === "albaran") {
       const { original, ...state } = reviewStateOfRow(row, rules);
+      const report = parseConsensusReport(row.consensus);
       extraction = {
         ...state,
+        consensus: report && {
+          primaryLabel: report.primary.label,
+          secondaryLabel: report.secondary.label,
+          differences: report.differences,
+          extraLines: report.extraLines.map((line, index) => ({ key: extraLineKey(index), line })),
+          compared: report.compared,
+          agreed: report.agreed,
+        },
         id: row.id,
         version: row.version,
         original,
