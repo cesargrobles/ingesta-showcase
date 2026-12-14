@@ -27,6 +27,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: lts/*
+          # pnpm is installed in the next step, as the README does it.
+          package-manager-cache: false
       - run: npm install -g pnpm@10.33.0
       - run: pnpm install --frozen-lockfile
       - name: The database tool was installed for this system
