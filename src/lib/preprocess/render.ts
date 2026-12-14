@@ -71,12 +71,14 @@ export async function renderDocument(bytes: Uint8Array, options: RenderOptions):
  * bundlers do not rewrite: inside a bundled server a static resolve returns a
  * module id, not a path.
  */
-function pdfjsAssetDir(sub: string): string {
+export function pdfjsAssetDir(sub: string): string {
   const { createRequire } = process.getBuiltinModule("node:module");
   const runtimeRequire = createRequire(path.join(process.cwd(), "package.json"));
   const root = path.dirname(runtimeRequire.resolve("pdfjs-dist/package.json"));
-  // pdf.js reads these with fs in Node and appends file names, so keep the trailing slash.
-  return `${path.join(root, sub)}${path.sep}`;
+  // pdf.js reads these with fs in Node and appends file names. It only accepts a
+  // folder that ends in a forward slash, so use forward slashes on Windows too
+  // (its file system accepts both).
+  return `${path.join(root, sub).split(path.sep).join("/")}/`;
 }
 
 async function renderPdf(bytes: Uint8Array, dpi: number, maxPages: number): Promise<PageImage[]> {

@@ -1,9 +1,10 @@
+import { existsSync, readdirSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { detectFileType } from "@/lib/preprocess/file-type";
 import { fitImage } from "@/lib/preprocess/fit-image";
-import { renderDocument, RenderError } from "@/lib/preprocess/render";
+import { pdfjsAssetDir, renderDocument, RenderError } from "@/lib/preprocess/render";
 
 /** A synthetic "scanned" PDF: each page is an A4 image, like a scanner produces. */
 async function scannedPdf(pageCount: number): Promise<Uint8Array> {
@@ -42,6 +43,18 @@ describe("renderDocument", () => {
     expect(first.heightPx).toBeLessThanOrEqual(1171);
     expect(first.dpi).toBe(100);
     expect(detectFileType(first.data)).toBe("png");
+  });
+
+  it("hands pdf.js its asset folders the way it accepts them on every operating system", () => {
+    // pdf.js refuses a folder that does not end in "/" (so "\\" on Windows
+    // stopped every PDF) and reads a file as folder + name.
+    for (const sub of ["wasm", "standard_fonts", "cmaps"]) {
+      const dir = pdfjsAssetDir(sub);
+      expect(dir.endsWith("/")).toBe(true);
+      expect(dir).not.toContain("\\");
+      const [file] = readdirSync(dir);
+      expect(existsSync(`${dir}${file}`)).toBe(true);
+    }
   });
 
   it("refuses files over the page limit and files it cannot recognise", async () => {
