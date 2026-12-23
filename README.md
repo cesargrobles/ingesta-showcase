@@ -1,12 +1,33 @@
 # Ingesta
 
-Internal tool for Acme: takes in supplier documents (albaranes first, facturas
-later), extracts their data with a vision model, and lets a person check the
-result side by side with the original. The whole UI is in Spanish; code,
-comments and the database schema are in English.
+Reads scanned supplier documents (Spanish delivery notes, *albaranes*) with vision
+models, and lets a person check every extracted value side by side with the
+original page.
 
-Phases: **Subir → Extraer → Enriquecer → Cargar en ERP**. The first two are being
-built now; the last two are placeholders.
+> **About this repository.** This is the public, anonymised version of a private
+> project. The company ("Acme"), its tax id, the suppliers and all sample data are
+> invented, and the commit history was rewritten to match. It contains no real
+> documents.
+
+The interface is in Spanish because its users are; code, comments and the
+database schema are in English. Phases: **Subir → Extraer → Enriquecer → Cargar en
+ERP** (upload, extract, enrich, load into the ERP). The first two are built; the
+last two are placeholders.
+
+## Where to look first
+
+| Problem | Approach | Code |
+|---|---|---|
+| Models invent values | Every field carries its source text, page and confidence. Deterministic rules then check tax ids, dates and arithmetic, whichever model answered | [`finalize.ts`](src/lib/extraction/albaran/finalize.ts) |
+| One model can be wrong and sure of it | Optional consensus: two extractors read each document, and disagreements lower the confidence and go to the reviewer | [`merge.ts`](src/lib/consensus/merge.ts) |
+| Scans arrive rotated, merged or unreadable | A stage before extraction fixes orientation, splits merged PDFs and stops illegible pages | [`src/lib/preprocess`](src/lib/preprocess) |
+| Workers crash and providers fail | Postgres job queue with leases, heartbeats and backoff; stages are safe to run twice; one status machine | [`src/lib/pipeline`](src/lib/pipeline), [`src/lib/jobs`](src/lib/jobs) |
+| Reviewers must find each value on the page | Local OCR word positions matched to the source text, marked only when most of the text is really there | [`locate.ts`](src/lib/source/locate.ts) |
+| Two people edit one document | One SQL function saves the data, its audit trail and the summary together, with a revision check | [`review.sql`](supabase/migrations/20261214100000_review.sql) |
+| Documents may not leave the network or the EU | Each extractor declares its data residency, and policy blocks the ones not allowed | [`src/lib/config`](src/lib/config) |
+
+The commit history follows the build step by step. It was developed with Claude
+Code as a coding assistant, as the commit trailers show.
 
 ## Stack
 
@@ -358,5 +379,5 @@ tests/                Vitest
   configuration change.
 - **Personal data.** Never log document content. Originals live in private
   buckets and are served through short-lived signed URLs.
-- **Acme's own NIF** (`A11111119`, in `company_entities`) must never be extracted
+- **The company's own NIF** (`A11111119`, invented, in `company_entities`) must never be extracted
   as the supplier.

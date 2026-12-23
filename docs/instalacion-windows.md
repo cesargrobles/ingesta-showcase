@@ -53,8 +53,6 @@ git clone https://github.com/cesargrobles/ingesta-showcase.git
 cd ingesta-showcase
 ```
 
-
-
 ## 3. Preparar el proyecto y la base de datos
 
 Docker Desktop tiene que estar abierto. Pega estas líneas, una cada vez, y
