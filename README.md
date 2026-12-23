@@ -14,6 +14,25 @@ database schema are in English. Phases: **Subir → Extraer → Enriquecer → C
 ERP** (upload, extract, enrich, load into the ERP). The first two are built; the
 last two are placeholders.
 
+![Review screen: the scanned delivery note on the left with its number marked, the extracted fields on the right](docs/images/review.png)
+
+*Reviewing a document. Selecting a field marks where its value was read on the page.*
+
+<details>
+<summary>More screenshots</summary>
+
+![Review screen with a warning under the net amount](docs/images/warning.png)
+
+*The printed net amount does not match the sum of the lines, so the rules flag it.*
+
+![Dashboard with the number of documents at each stage and the document list](docs/images/dashboard.png)
+
+*The dashboard. One merged PDF was split into two documents, and one unreadable scan was stopped before extraction.*
+
+</details>
+
+The screenshots show the real app and real model output, on invented documents.
+
 ## Where to look first
 
 | Problem | Approach | Code |
